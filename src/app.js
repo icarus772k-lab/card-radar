@@ -1,0 +1,229 @@
+import { CAT, CARDS, LOCAL, ISSUERS } from './cards.js';
+import { rank, mergeLocal } from './match.js';
+import { parseNoti, sourceKey } from './parser.js';
+import { autoTier, progress } from './spend.js';
+import { load, save as persist } from './store.js';
+import { getPosition, loadNearby } from './sources.js';
+import { isApp, notiEnabled, openNotiSettings, startNoti } from './bridge.js';
+
+const CFG = window.CR_CONFIG || {};
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const won = n => Math.round(n).toLocaleString('ko-KR') + '원';
+const man = n => (n / 10000).toLocaleString('ko-KR', { maximumFractionDigits: 1 }) + '만원';
+const fmtD = d => d < 1000 ? d + 'm' : (d / 1000).toFixed(1) + 'km';
+
+let S = load();
+const save = () => persist(S);
+let pos = null, all = [], demo = false, cat = 'all', lcOnly = false, sel = null, iss = '신한', kmap = null, overlays = [];
+
+LOCAL.name = CFG.localName || LOCAL.name;
+
+// 실적 구간: 지난달 결제 알림이 있으면 자동, 없으면 수동 선택값
+const tierInfo = c => autoTier(c, S.tx);
+const tierOf = c => tierInfo(c)?.tier ?? (S.tier[c.id] ?? 0);
+const bg = c => S.photo[c.id] ? `background-image:url(${S.photo[c.id]})` : `background-image:linear-gradient(135deg,${c.g[0]},${c.g[1]})`;
+
+/* ---------- 주변 ---------- */
+const ONLINE = [{ n: '택시 탈 때', c: 'taxi' }, { n: '배달앱 주문', c: 'delivery' }, { n: 'OTT 결제', c: 'ott' }, { n: '고속도로 하이패스', c: 'highpass' }];
+
+function visible() {
+  let ps = all.slice().sort((a, b) => a.d - b.d);
+  if (cat !== 'all') ps = ps.filter(p => p.c === cat);
+  if (lcOnly) ps = ps.filter(p => p.lc);
+  return ps;
+}
+function renderCats() {
+  const has = k => all.some(p => p.c === k) || ONLINE.some(o => o.c === k);
+  const opts = [['all', '전체'], ...Object.entries(CAT).filter(([k]) => has(k))];
+  $('cats').innerHTML = `<button class="chip lc" id="lcChip" aria-pressed="${lcOnly}">${esc(CFG.localShort || '지역화폐')} 가맹점</button>` +
+    opts.map(([k, v]) => `<button class="chip" data-c="${k}" aria-pressed="${cat === k}">${v}</button>`).join('');
+}
+function renderList() {
+  const ps = visible();
+  const its = lcOnly ? ps : ps.concat(ONLINE.filter(o => cat === 'all' || o.c === cat).map(o => ({ ...o, online: 1 })));
+  $('sum').innerHTML = `근처 가게 <b>${ps.length}곳</b> · 지역화폐 가맹점 <b>${ps.filter(p => p.lc).length}곳</b>${demo ? ' · <span class="demo">샘플 데이터</span>' : ''}`;
+  $('list').innerHTML = its.map(p => {
+    const r = rank(p, S, tierOf), top = r[0];
+    const badges = p.online ? '<div class="badges"><span class="bd">온라인·상황별</span></div>'
+      : `<div class="badges">${p.lc ? '<span class="bd ok">지역화폐 가맹점</span>' : '<span class="bd">지역화폐 사용 불가</span>'}</div>`;
+    const best = top && top.v > 0
+      ? `<div class="best${top.lc ? ' lc' : ''}"><div class="mini" style="${bg(top.c)}">${top.lc ? '₩' : ''}</div><div class="t"><b>${esc(top.c.name)}</b><small>${esc(top.b.t)}${top.b.n ? ' · ' + esc(top.b.n) : ''}</small></div><span class="v">${top.lc ? S.lcRate + '% 이득' : '추천'}</span></div>`
+      : `<div class="none">${r.length ? '실적 조건 미충족이라 지금은 받을 혜택이 없어요' : '가진 카드 중 해당 혜택이 없어요'}</div>`;
+    const alt = r.slice(1).filter(x => x.v > 0).map(x => esc(x.c.name)).join(', ');
+    const q = encodeURIComponent(p.n);
+    const links = p.online ? '' : `<div class="links"><a href="https://map.kakao.com/link/search/${q}" target="_blank" rel="noopener">카카오맵</a><a href="https://map.naver.com/p/search/${q}" target="_blank" rel="noopener">네이버지도</a></div>`;
+    return `<div class="item${sel === p.n ? ' on' : ''}" role="button" tabindex="0" data-p="${esc(p.n)}"><div class="ih"><b>${esc(p.n)}</b><span>${CAT[p.c] || ''}${p.online ? '' : ' · ' + fmtD(p.d)}</span></div>${badges}${best}${alt ? `<div class="alt">차선: ${alt}</div>` : ''}${links}</div>`;
+  }).join('') || '<div class="empty">조건에 맞는 가게가 근처에 없어요.</div>';
+}
+const pinColor = p => { const t = rank(p, S, tierOf)[0]; return t && t.v > 0 ? (t.lc ? 'g' : 'b') : 'n'; };
+
+function renderSvgMap() {
+  const svg = $('svgmap'); svg.hidden = false;
+  const R = d => Math.sqrt(d / 2500) * 100;
+  const k = 111320, cos = Math.cos(pos.lat * Math.PI / 180);
+  let g = ''; for (let i = -400; i <= 400; i += 20) g += `<path d="M${i} -400V400M-400 ${i}H400" stroke="var(--grid)"/>`;
+  const rings = [500, 1000, 2000].map(d => `<circle r="${R(d)}" fill="none" stroke="var(--ring)" stroke-dasharray="2 3"/><text x="${(R(d) * .72 + 2).toFixed(1)}" y="${(R(d) * .72 + 6).toFixed(1)}" font-size="6" fill="var(--mute)">${fmtD(d)}</text>`).join('');
+  const col = { g: 'var(--green)', b: 'var(--blue)', n: '#8b95a1' };
+  const pins = visible().map(p => {
+    const dx = (p.lng - pos.lng) * k * cos, dy = -(p.lat - pos.lat) * k, d = Math.hypot(dx, dy) || 1, s = R(d) / d;
+    const x = dx * s, y = dy * s, on = sel === p.n;
+    const lab = on ? `<g transform="translate(0 -20)"><rect x="${-p.n.length * 3.4 - 5}" y="-7" width="${p.n.length * 6.8 + 10}" height="11" rx="5.5" fill="var(--sf)" stroke="var(--line)"/><text y="1.5" text-anchor="middle" font-size="6.5" font-weight="700" fill="var(--ink)">${esc(p.n)}</text></g>` : '';
+    return `<g data-p="${esc(p.n)}" style="cursor:pointer" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${on ? 1.35 : 1})"><ellipse cy=".5" rx="3" ry="1.2" fill="#0003"/><path d="M0 0C-3-4-6-7-6-10.5a6 6 0 0 1 12 0C6-7 3-4 0 0z" fill="${col[pinColor(p)]}" stroke="#fff"/>${p.lc ? '<text y="-8.4" text-anchor="middle" font-size="6" font-weight="800" fill="#fff">₩</text>' : '<circle cy="-10.5" r="2" fill="#fff"/>'}${lab}</g>`;
+  }).join('');
+  svg.innerHTML = `<rect x="-400" y="-400" width="800" height="800" fill="var(--map)"/>${g}${rings}<circle class="ping" r="5" fill="none" stroke="var(--blue)" stroke-width="1.5"/><circle r="4.5" fill="var(--blue)" stroke="#fff" stroke-width="1.6"/>${pins}`;
+}
+
+function renderKakaoMap() {
+  const K = window.kakao.maps;
+  if (!kmap) {
+    kmap = new K.Map($('kmap'), { center: new K.LatLng(pos.lat, pos.lng), level: 4 });
+    new K.CustomOverlay({ map: kmap, position: new K.LatLng(pos.lat, pos.lng), content: '<div class="me"></div>', zIndex: 1 });
+  }
+  overlays.forEach(o => o.setMap(null)); overlays = [];
+  for (const p of visible()) {
+    const el = document.createElement('div');
+    el.className = `kpin ${pinColor(p)}${sel === p.n ? ' on' : ''}`;
+    el.dataset.p = p.n;
+    el.innerHTML = `<span>${p.lc ? '₩' : ''}</span>${sel === p.n ? `<em>${esc(p.n)}</em>` : ''}`;
+    el.onclick = () => select(p.n, true);
+    overlays.push(new K.CustomOverlay({ map: kmap, position: new K.LatLng(p.lat, p.lng), content: el, yAnchor: 1, zIndex: sel === p.n ? 3 : 2 }));
+  }
+}
+const renderMap = () => { if (!pos) return; window.kakao?.maps?.Map && !$('kmap').hidden ? renderKakaoMap() : renderSvgMap(); };
+const near = () => { renderCats(); renderList(); renderMap(); };
+
+function select(n, fromMap) {
+  sel = sel === n ? null : n;
+  renderList(); renderMap();
+  if (fromMap) document.querySelector('.item.on')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  if (sel && kmap) { const p = all.find(x => x.n === sel); p && kmap.panTo(new window.kakao.maps.LatLng(p.lat, p.lng)); }
+}
+
+/* ---------- 결제 알림 ---------- */
+function ingest(item) {
+  const text = item.text ?? item;
+  const ts = item.ts || Date.now();
+  const id = `${item.pkg || 'paste'}:${ts}:${text.length}`;
+  if (S.tx.some(t => t.id === id)) return null;
+  const p = parseNoti(text, ts);
+  if (!p) return null;
+  const key = sourceKey(p);
+  // 카드사에 내 카드가 한 장뿐이면 자동 연결
+  if (!(key in S.map)) {
+    const same = CARDS.filter(c => S.own[c.id] && p.issuer && c.iss === p.issuer && (!p.check || c.kind === '체크'));
+    S.map[key] = same.length === 1 ? same[0].id : null;
+  }
+  const tx = { id, ...p, key, cardId: S.map[key], pkg: item.pkg || null };
+  S.tx.unshift(tx); S.tx = S.tx.slice(0, 1000);
+  save();
+  return tx;
+}
+
+function renderNoti(msg) {
+  const app = isApp();
+  notiEnabled().then(en => {
+    $('notiStatus').innerHTML = app
+      ? (en ? '<span class="bd ok">알림 수집 중</span> 카드 승인 알림과 문자가 오면 자동으로 기록돼요.'
+        : '<span class="bd">꺼짐</span> 설정에서 이 앱의 <b>알림 접근</b>을 허용해 주세요. <button class="btn" id="notiOpen">설정 열기</button>')
+      : '자동 수집은 <b>안드로이드 앱</b>에서 동작해요. 웹에서는 받은 알림 문구를 붙여넣어 기록할 수 있어요.';
+    const b = $('notiOpen'); if (b) b.onclick = openNotiSettings;
+  });
+  const keys = Object.keys(S.map).filter(k => !S.map[k]);
+  $('notiMap').innerHTML = keys.map(k => `<div class="row"><label for="m-${esc(k)}">새 카드 <b>${esc(k)}</b> 은 어떤 카드인가요?</label><select id="m-${esc(k)}" data-map="${esc(k)}"><option value="">선택</option>${CARDS.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}<option value="-">내 카드 아님</option></select></div>`).join('');
+  const name = id => CARDS.find(c => c.id === id)?.name || (id === '-' ? '제외' : '카드 미지정');
+  $('notiList').innerHTML = S.tx.slice(0, 8).map(t => `<li><span><b>${esc(t.merchant || '가맹점 미상')}</b><small>${new Date(t.ts).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })} · ${esc(t.key)} → ${esc(name(t.cardId))}</small></span><span class="${t.amount < 0 ? 'neg' : ''}">${won(t.amount)}</span><button class="x" data-del="${esc(t.id)}" aria-label="삭제">×</button></li>`).join('') || '<li class="hint">아직 기록된 결제가 없어요.</li>';
+  $('notiMsg').textContent = msg || '';
+}
+
+/* ---------- 지갑 ---------- */
+function renderWallet() {
+  $('lcName').textContent = LOCAL.name;
+  $('lcOn').checked = !!S.lcOn;
+  $('lcRate').innerHTML = [5, 6, 7, 8, 10].map(r => `<option value="${r}" ${r === S.lcRate ? 'selected' : ''}>${r}%</option>`).join('');
+  $('issuers').innerHTML = ISSUERS.map(i => { const n = CARDS.filter(c => c.iss === i && S.own[c.id]).length; return `<button class="iss" data-i="${i}" aria-pressed="${iss === i}">${i}${n ? `<span>${n}장</span>` : ''}</button>`; }).join('');
+  const cs = CARDS.filter(c => c.iss === iss);
+  $('cards').innerHTML = cs.length ? cs.map(c => {
+    const ti = tierOf(c), auto = tierInfo(c), pg = progress(c, S.tx);
+    const pct = pg.next ? Math.min(100, pg.total / pg.next * 100) : 100;
+    const prog = c.th ? `<div class="prog"><div class="pl"><span>이번 달 ${man(pg.total)}</span><span>${pg.next ? `다음 구간까지 ${man(pg.next - pg.total)}` : '최고 구간'}</span></div><div class="bar"><i style="width:${pct}%"></i></div></div>` : '';
+    return `<div class="cc"><div class="face${S.photo[c.id] ? ' photo' : ''}" style="${bg(c)}"><div class="chp"></div><div><div class="nm">${esc(c.name)}</div><div class="is">${c.iss}카드 · ${c.kind}</div></div></div>
+    <label class="own"><input type="checkbox" data-own="${c.id}" ${S.own[c.id] ? 'checked' : ''}> 보유 중 ${c.disc ? `<span class="pill">${c.disc}</span>` : ''}${c.chk ? `<span class="pill">${c.chk}</span>` : ''}</label>
+    <div class="row"><label for="t-${c.id}">전월실적</label>${auto
+      ? `<b>${c.tiers[ti]}</b><span class="pill ok">결제 알림 기준 자동 · 지난달 ${man(auto.total)}</span>`
+      : `<select id="t-${c.id}" data-tier="${c.id}">${c.tiers.map((t, i) => `<option value="${i}" ${i === ti ? 'selected' : ''}>${t}</option>`).join('')}</select>`}<span class="hint">${c.limit[ti]}</span></div>
+    ${prog}
+    <ul class="ben">${c.ben.map(b => `<li class="${(b.v[ti] || 0) === 0 ? 'off' : ''}">${esc(b.t)}</li>`).join('')}</ul>
+    <div class="row"><label class="up"><input type="file" accept="image/*" data-photo="${c.id}">내 카드 사진 등록</label>${S.photo[c.id] ? `<button class="btn" data-rm="${c.id}">사진 지우기</button>` : ''}</div></div>`;
+  }).join('') : `<p class="hint">${iss}카드는 아직 등록된 카드가 없어요.</p>`;
+  renderNoti();
+}
+
+/* ---------- 화면 전환과 이벤트 ---------- */
+function view(w) {
+  $('vNear').hidden = w; $('vWallet').hidden = !w; $('cats').hidden = w;
+  $('ttl').firstChild.textContent = w ? '내 지갑' : '내 주변';
+  $('sub').textContent = w ? '가진 카드와 지역화폐, 결제 알림을 관리해요' : subText;
+  $('tNear').setAttribute('aria-pressed', !w); $('tWallet').setAttribute('aria-pressed', w);
+  if (w) renderWallet(); else { near(); kmap && kmap.relayout(); }
+  scrollTo(0, 0);
+}
+let subText = '위치 확인 중…';
+
+$('tNear').onclick = () => view(false);
+$('tWallet').onclick = () => view(true);
+$('cats').onclick = e => {
+  if (e.target.closest('#lcChip')) { lcOnly = !lcOnly; sel = null; near(); return; }
+  const b = e.target.closest('[data-c]'); if (!b) return; cat = b.dataset.c; sel = null; near();
+};
+$('list').onclick = e => { if (e.target.closest('a')) return; const b = e.target.closest('[data-p]'); b && select(b.dataset.p); };
+$('list').onkeydown = e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-p]')) { e.preventDefault(); select(e.target.dataset.p); } };
+$('svgmap').onclick = e => { const b = e.target.closest('[data-p]'); b && select(b.dataset.p, true); };
+$('lcOn').onchange = e => { S.lcOn = e.target.checked ? 1 : 0; save(); };
+$('lcRate').onchange = e => { S.lcRate = +e.target.value; save(); };
+$('issuers').onclick = e => { const b = e.target.closest('[data-i]'); if (!b) return; iss = b.dataset.i; renderWallet(); };
+$('cards').onchange = e => {
+  const t = e.target;
+  if (t.dataset.own) { S.own[t.dataset.own] = t.checked ? 1 : 0; save(); renderWallet(); }
+  if (t.dataset.tier) { S.tier[t.dataset.tier] = +t.value; save(); renderWallet(); }
+  if (t.dataset.photo && t.files[0]) {
+    const id = t.dataset.photo, img = new Image(), fr = new FileReader();
+    fr.onload = () => { img.onload = () => { const cv = document.createElement('canvas'); cv.width = 480; cv.height = 303; const x = cv.getContext('2d'), s = Math.max(480 / img.width, 303 / img.height); x.drawImage(img, (480 - img.width * s) / 2, (303 - img.height * s) / 2, img.width * s, img.height * s); S.photo[id] = cv.toDataURL('image/jpeg', .8); save(); renderWallet(); }; img.src = fr.result; };
+    fr.readAsDataURL(t.files[0]);
+  }
+};
+$('cards').onclick = e => { const b = e.target.closest('[data-rm]'); if (!b) return; delete S.photo[b.dataset.rm]; save(); renderWallet(); };
+$('notiForm').onsubmit = e => {
+  e.preventDefault();
+  const tx = ingest({ text: $('notiText').value, ts: Date.now() });
+  if (tx) { $('notiText').value = ''; renderWallet(); renderNoti(`${tx.merchant || '가맹점 미상'} ${won(tx.amount)} 기록했어요.`); }
+  else renderNoti('카드 승인 알림으로 읽지 못했어요. 문구 전체를 붙여넣어 주세요.');
+};
+$('notiMap').onchange = e => { const k = e.target.dataset.map; if (!k) return; S.map[k] = e.target.value || null; S.tx.forEach(t => { if (t.key === k) t.cardId = S.map[k]; }); save(); renderWallet(); };
+$('notiList').onclick = e => { const b = e.target.closest('[data-del]'); if (!b) return; S.tx = S.tx.filter(t => t.id !== b.dataset.del); save(); renderWallet(); };
+
+/* ---------- 시작 ---------- */
+function loadKakaoSdk() {
+  return new Promise(res => {
+    if (!CFG.kakaoJsKey) return res(false);
+    const s = document.createElement('script');
+    s.src = `https://dapi.kakao.com/v2/maps/sdk.js?appkey=${encodeURIComponent(CFG.kakaoJsKey)}&autoload=false`;
+    s.onload = () => window.kakao.maps.load(() => res(true));
+    s.onerror = () => res(false);
+    document.head.appendChild(s);
+  });
+}
+
+(async () => {
+  near();
+  startNoti(item => { if (ingest(item) && !$('vWallet').hidden) renderWallet(); });
+  const [p, sdk] = await Promise.all([getPosition(), loadKakaoSdk()]);
+  pos = p;
+  if (sdk) { $('kmap').hidden = false; $('svgmap').hidden = true; }
+  const r = await loadNearby(pos, CFG.radius || 1000);
+  demo = r.demo;
+  all = mergeLocal(r.places, r.merchants);
+  subText = `${p.demo ? '기본 위치(성남시청)' : '현재 위치'} · 반경 ${fmtD(CFG.radius || 1000)}`;
+  $('sub').textContent = subText;
+  near();
+})();

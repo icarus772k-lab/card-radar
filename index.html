@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>내 카드 혜택 레이더</title>
+<meta name="theme-color" content="#ffffff">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+<script src="config.js"></script>
+</head>
+<body>
+<header class="top pad">
+  <div class="loc"><h1 id="ttl">내 주변<small id="sub">위치 확인 중…</small></h1></div>
+  <div class="chips" id="cats" aria-label="업종 필터"></div>
+</header>
+
+<main id="vNear" class="near">
+  <div class="mapbox">
+    <div id="kmap" class="kmap" hidden></div>
+    <svg id="svgmap" viewBox="-115 -115 230 230" preserveAspectRatio="xMidYMid meet" role="img" aria-label="내 위치 주변 가게 지도"></svg>
+    <div class="legend"><span><i style="background:var(--green)"></i>지역화폐 결제</span><span><i style="background:var(--blue)"></i>카드 결제</span></div>
+  </div>
+  <section class="sheet pad"><div class="grab"></div><p class="sum" id="sum">주변 가게를 찾는 중…</p><div id="list"></div></section>
+</main>
+
+<main id="vWallet" class="wallet pad" hidden>
+  <h2>지역화폐</h2>
+  <div class="box">
+    <div class="lcard"><div class="lface">지역화폐</div>
+      <div><label class="sw" for="lcOn"><span><b id="lcName">성남사랑상품권</b><br><span class="hint">가맹점이면 충전 할인만큼 이득이에요</span></span><input type="checkbox" id="lcOn"></label></div></div>
+    <div class="row"><label for="lcRate">충전 할인율</label><select id="lcRate"></select></div>
+    <p class="hint">할인율과 월 충전 한도는 시기마다 바뀌어요. 지역화폐 앱에서 현재 조건을 확인해 맞춰 주세요.</p>
+  </div>
+
+  <h2>결제 알림</h2>
+  <div class="box">
+    <p class="hint" id="notiStatus"></p>
+    <form id="notiForm" class="noti">
+      <label for="notiText" class="hint">받은 카드 승인 알림 문구 붙여넣기</label>
+      <textarea id="notiText" rows="3" placeholder="예) 신한카드(1234)승인 홍*동 12,000원(일시불) 12/21 14:05 스타벅스 누적345,000원"></textarea>
+      <button class="btn pri" type="submit">기록하기</button>
+    </form>
+    <p class="hint" id="notiMsg" role="status"></p>
+    <div id="notiMap"></div>
+    <ul class="tx" id="notiList"></ul>
+    <p class="hint">결제 기록은 이 기기 안에만 저장되고 서버로 보내지 않아요.</p>
+  </div>
+
+  <h2>신용·체크카드</h2>
+  <div class="issuers" id="issuers"></div>
+  <div class="cards" id="cards"></div>
+</main>
+
+<p class="foot pad">혜택은 2026년 12월 카드사 홈페이지와 비교 사이트 기준이며 실제 조건은 카드사에서 확인하세요. 추천 순서는 할인·적립률을 대략 비교한 추정치입니다. 장소 정보는 카카오, 지역화폐 가맹점은 공공데이터포털 전국지역화폐가맹점 표준데이터를 사용합니다.</p>
+
+<nav class="tabs" aria-label="화면 전환">
+  <button id="tNear" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>주변</button>
+  <button id="tWallet" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M16 15h2"/></svg>내 지갑</button>
+</nav>
+<script type="module" src="src/app.js"></script>
+</body>
+</html>
