@@ -1,6 +1,6 @@
 // 공개되어도 되는 설정만 여기에 둡니다. (REST 키·공공데이터 키는 Vercel 환경변수에)
 window.CR_CONFIG = {
-  kakaoJsKey: '',            // 카카오 디벨로퍼스 > 앱 > JavaScript 키 (비우면 간이 지도)
+  kakaoJsKey: 'f8996b2b1d867cdca87a361c2e009dd0',            // 카카오 디벨로퍼스 > 앱 > JavaScript 키 (비우면 간이 지도)
   apiBase: '',               // 웹은 비워 두고, 안드로이드 앱에서는 'https://내앱.vercel.app'
   radius: 1000,              // 주변 검색 반경(m)
   localName: '성남사랑상품권',
