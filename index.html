@@ -20,7 +20,8 @@
   <div class="mapbox">
     <div id="kmap" class="kmap" hidden></div>
     <svg id="svgmap" viewBox="-115 -115 230 230" preserveAspectRatio="xMidYMid meet" role="img" aria-label="내 위치 주변 가게 지도"></svg>
-    <div class="legend"><span><i style="background:var(--green)"></i>지역화폐 결제</span><span><i style="background:var(--blue)"></i>카드 결제</span></div>
+    <div class="legend"><span><i style="background:var(--green)"></i>지역화폐 결제</span><span><i style="background:var(--card)"></i>카드 결제</span><span><i style="background:var(--blue);box-shadow:0 0 0 2px #fff,0 0 0 4px #3182f655"></i>내 위치</span></div>
+    <button id="locBtn" class="locbtn" aria-label="내 위치로 이동"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
   </div>
   <section class="sheet pad"><div class="grab"></div><p class="sum" id="sum">주변 가게를 찾는 중…</p><div id="list"></div></section>
 </main>

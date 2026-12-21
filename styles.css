@@ -1,6 +1,6 @@
 :root{color-scheme:light dark;
 --bg:light-dark(#f2f4f6,#0f1216);--sf:light-dark(#fff,#1a1e24);--ink:light-dark(#191f28,#eceff3);--mute:light-dark(#6b7684,#9aa3ad);--line:light-dark(#e5e8eb,#2a3038);
---blue:#3182f6;--green:light-dark(#0e9f55,#33c47a);--gsoft:light-dark(#e3f6eb,#173226);--gray:light-dark(#f2f4f6,#242a31);
+--blue:#3182f6;--card:light-dark(#7048e8,#9775fa);--green:light-dark(#0e9f55,#33c47a);--gsoft:light-dark(#e3f6eb,#173226);--gray:light-dark(#f2f4f6,#242a31);
 --map:light-dark(#eef1f4,#141920);--grid:light-dark(#e2e6eb,#1d232b);--ring:light-dark(#c9d1da,#2f3844)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -51,7 +51,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .best .t{font-size:14px;line-height:1.4}
 .best .t b{display:block;font-size:15px}
 .best .t small{color:var(--mute);font-size:13px}
-.best .v{margin-left:auto;flex:none;font-size:13px;font-weight:800;color:var(--blue)}
+.best .v{margin-left:auto;flex:none;font-size:13px;font-weight:800;color:var(--card)}
 .best.lc .v{color:var(--green)}
 .alt{font-size:13px;color:var(--mute)}
 .links{display:flex;gap:6px;flex-wrap:wrap}
@@ -59,11 +59,17 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .none{font-size:14px;color:var(--mute)}
 .empty{padding:28px 0;color:var(--mute);text-align:center}
 /* 카카오 지도 핀 */
-.me{width:16px;height:16px;border-radius:50%;background:var(--blue);border:3px solid #fff;box-shadow:0 0 0 6px #3182f633}
+.me{position:relative;width:20px;height:20px;border-radius:50%;background:var(--blue);border:3px solid #fff;box-shadow:0 1px 4px #0005}
+.me::after{content:"";position:absolute;inset:-14px;border-radius:50%;background:#3182f633;z-index:-1}
+@media(prefers-reduced-motion:no-preference){.me::after{animation:mep 2s ease-out infinite}@keyframes mep{0%{transform:scale(.4);opacity:1}100%{transform:scale(1.4);opacity:0}}}
+.locbtn{position:absolute;right:12px;bottom:32px;z-index:4;width:48px;height:48px;border-radius:50%;border:0;background:var(--sf);color:var(--blue);box-shadow:0 2px 8px #0003;display:grid;place-items:center}
+.locbtn svg{width:24px;height:24px}
+.locbtn.busy svg{opacity:.4}
+@media(min-width:860px){.locbtn{bottom:20px}}
 .kpin{position:relative;width:28px;height:34px;cursor:pointer}
 .kpin span{position:absolute;inset:0 0 6px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);border:2px solid #fff;box-shadow:0 2px 4px #0004}
 .kpin span{display:grid;place-items:center;color:#fff;font-weight:800;font-size:13px}
-.kpin.g span{background:var(--green)}.kpin.b span{background:var(--blue)}.kpin.n span{background:#8b95a1}
+.kpin.g span{background:var(--green)}.kpin.b span{background:var(--card)}.kpin.n span{background:#8b95a1}
 .kpin.on{transform:scale(1.3);transform-origin:bottom center}
 .kpin em{position:absolute;bottom:40px;left:50%;transform:translateX(-50%);white-space:nowrap;font-style:normal;font-size:12px;font-weight:700;background:var(--sf);color:var(--ink);border:1px solid var(--line);border-radius:999px;padding:2px 8px}
 /* 지갑 */

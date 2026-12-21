@@ -1,5 +1,5 @@
 import { CAT, CARDS, LOCAL, ISSUERS } from './cards.js';
-import { rank, mergeLocal } from './match.js';
+import { rank, mergeLocal, haversine } from './match.js';
 import { parseNoti, sourceKey } from './parser.js';
 import { autoTier, progress } from './spend.js';
 import { load, save as persist } from './store.js';
@@ -15,7 +15,7 @@ const fmtD = d => d < 1000 ? d + 'm' : (d / 1000).toFixed(1) + 'km';
 
 let S = load();
 const save = () => persist(S);
-let pos = null, all = [], demo = false, cat = 'all', lcOnly = false, sel = null, iss = '신한', kmap = null, overlays = [];
+let pos = null, all = [], demo = false, cat = 'all', lcOnly = false, sel = null, iss = '신한', kmap = null, overlays = [], meOv = null;
 
 LOCAL.name = CFG.localName || LOCAL.name;
 
@@ -64,7 +64,7 @@ function renderSvgMap() {
   const k = 111320, cos = Math.cos(pos.lat * Math.PI / 180);
   let g = ''; for (let i = -400; i <= 400; i += 20) g += `<path d="M${i} -400V400M-400 ${i}H400" stroke="var(--grid)"/>`;
   const rings = [500, 1000, 2000].map(d => `<circle r="${R(d)}" fill="none" stroke="var(--ring)" stroke-dasharray="2 3"/><text x="${(R(d) * .72 + 2).toFixed(1)}" y="${(R(d) * .72 + 6).toFixed(1)}" font-size="6" fill="var(--mute)">${fmtD(d)}</text>`).join('');
-  const col = { g: 'var(--green)', b: 'var(--blue)', n: '#8b95a1' };
+  const col = { g: 'var(--green)', b: 'var(--card)', n: '#8b95a1' };
   const pins = visible().map(p => {
     const dx = (p.lng - pos.lng) * k * cos, dy = -(p.lat - pos.lat) * k, d = Math.hypot(dx, dy) || 1, s = R(d) / d;
     const x = dx * s, y = dy * s, on = sel === p.n;
@@ -78,7 +78,7 @@ function renderKakaoMap() {
   const K = window.kakao.maps;
   if (!kmap) {
     kmap = new K.Map($('kmap'), { center: new K.LatLng(pos.lat, pos.lng), level: 4 });
-    new K.CustomOverlay({ map: kmap, position: new K.LatLng(pos.lat, pos.lng), content: '<div class="me"></div>', zIndex: 1 });
+    meOv = new K.CustomOverlay({ map: kmap, position: new K.LatLng(pos.lat, pos.lng), content: '<div class="me"></div>', zIndex: 5 });
   }
   overlays.forEach(o => o.setMap(null)); overlays = [];
   for (const p of visible()) {
@@ -202,6 +202,26 @@ $('notiForm').onsubmit = e => {
 $('notiMap').onchange = e => { const k = e.target.dataset.map; if (!k) return; S.map[k] = e.target.value || null; S.tx.forEach(t => { if (t.key === k) t.cardId = S.map[k]; }); save(); renderWallet(); };
 $('notiList').onclick = e => { const b = e.target.closest('[data-del]'); if (!b) return; S.tx = S.tx.filter(t => t.id !== b.dataset.del); save(); renderWallet(); };
 
+/* 내 위치로: 다시 위치를 잡고, 많이 움직였으면 주변 가게도 새로 불러옴 */
+async function refresh(p) {
+  pos = p;
+  const r = await loadNearby(pos, CFG.radius || 1000);
+  demo = r.demo;
+  all = mergeLocal(r.places, r.merchants);
+  subText = `${p.demo ? '기본 위치(성남시청)' : '현재 위치'} · 반경 ${fmtD(CFG.radius || 1000)}`;
+  if ($('vWallet').hidden) $('sub').textContent = subText;
+}
+$('locBtn').onclick = async () => {
+  const b = $('locBtn'); if (b.classList.contains('busy')) return;
+  b.classList.add('busy');
+  const p = await getPosition();
+  const moved = !pos || haversine(pos, p) > 150;
+  if (moved) { sel = null; await refresh(p); } else pos = p;
+  if (kmap) { const ll = new window.kakao.maps.LatLng(pos.lat, pos.lng); meOv?.setPosition(ll); kmap.setLevel(4); kmap.panTo(ll); }
+  near();
+  b.classList.remove('busy');
+};
+
 /* ---------- 시작 ---------- */
 function loadKakaoSdk() {
   return new Promise(res => {
@@ -220,10 +240,6 @@ function loadKakaoSdk() {
   const [p, sdk] = await Promise.all([getPosition(), loadKakaoSdk()]);
   pos = p;
   if (sdk) { $('kmap').hidden = false; $('svgmap').hidden = true; }
-  const r = await loadNearby(pos, CFG.radius || 1000);
-  demo = r.demo;
-  all = mergeLocal(r.places, r.merchants);
-  subText = `${p.demo ? '기본 위치(성남시청)' : '현재 위치'} · 반경 ${fmtD(CFG.radius || 1000)}`;
-  $('sub').textContent = subText;
+  await refresh(p);
   near();
 })();
