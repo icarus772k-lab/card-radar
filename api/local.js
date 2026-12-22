@@ -85,12 +85,15 @@ export default async function handler(req, res) {
       const codes = await emdCodes(lat, lng, r);
       const lists = await Promise.all(codes.map(byEmd));
       const seen = new Set();
+      const tally = {};
       for (const row of lists.flat()) {
         const m = toMerchant(row);
+        if (m && req.query.debug === 'cats') { const k = `${m.c} | ${row.ksic_cd_nm || ''} | ${row.ksic_cd || ''}`; (tally[k] ||= { n: 0, ex: m.n }).n++; }
         if (!m || dist(me, m) > r || (m.rgn && !inRegion(m.rgn))) continue;
         const k = m.n + m.lat + m.lng; if (seen.has(k)) continue; seen.add(k);
         merchants.push(m);
       }
+      if (req.query.debug === 'cats') return res.status(200).json(Object.entries(tally).sort((a, b) => b[1].n - a[1].n).slice(0, 60).map(([k, v]) => `${v.n}  ${k}  (예: ${v.ex})`));
       if (req.query.debug) return res.status(200).json({ source, region, codes, count: merchants.length, last, first: merchants.slice(0, 3) });
     } else source = 'none';
     merchants.sort((a, b) => dist(me, a) - dist(me, b));
