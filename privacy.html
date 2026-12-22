@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>개인정보 처리 안내 · 카드레이더</title>
+<meta name="description" content="카드레이더가 위치와 카드 정보를 어떻게 다루는지 안내합니다.">
+<link rel="icon" href="/icons/icon-192.png">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0f1216);--ink:light-dark(#191f28,#eceff3);--mute:light-dark(#6b7684,#9aa3ad);--line:light-dark(#e5e8eb,#2a3038);--green:light-dark(#0e9f55,#33c47a);--soft:light-dark(#f2f4f6,#1a1e24)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.7 "Noto Sans KR",system-ui,-apple-system,sans-serif}
+main{max-width:720px;margin:0 auto;padding:32px max(5vw,16px,env(safe-area-inset-left,0px)) 64px}
+h1{font-size:28px;line-height:1.25;margin:8px 0 6px}
+h2{font-size:18px;margin:32px 0 8px}
+p,li{margin:6px 0}
+ul{padding-left:20px}
+.sum{background:var(--soft);border-radius:14px;padding:16px 18px;margin:20px 0}
+.sum b{color:var(--green)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{border-bottom:1px solid var(--line);padding:10px 8px;text-align:left;vertical-align:top}
+th{color:var(--mute);font-weight:500}
+.wrap{overflow-x:auto}
+a{color:var(--green)}
+.mute{color:var(--mute);font-size:14px}
+</style>
+</head>
+<body>
+<main>
+  <a href="/">← 카드레이더로 돌아가기</a>
+  <h1>개인정보 처리 안내</h1>
+  <p class="mute">시행일 2026년 12월 22일</p>
+
+  <div class="sum">
+    카드레이더는 <b>회원가입이 없고</b>, 이름·연락처·카드번호를 <b>받지 않아요</b>.
+    보유 카드, 지역화폐 설정, 결제 기록은 <b>사용자 기기 안에만</b> 저장되고 서버로 보내지 않아요.
+    위치는 주변 가게를 찾는 데만 쓰고 <b>저장하지 않아요</b>.
+  </div>
+
+  <h2>1. 다루는 정보</h2>
+  <div class="wrap"><table>
+    <tr><th>정보</th><th>쓰는 곳</th><th>저장</th></tr>
+    <tr><td>현재 위치</td><td>주변 가게와 지역화폐 가맹점 검색. 서버로는 약 100m 단위로 반올림한 좌표만 보내요.</td><td>저장하지 않음</td></tr>
+    <tr><td>보유 카드, 실적 구간, 카드 사진</td><td>가게별 결제수단 추천</td><td>이 기기의 브라우저 저장소에만</td></tr>
+    <tr><td>지역화폐 설정</td><td>가맹점 표시와 추천</td><td>이 기기의 브라우저 저장소에만</td></tr>
+    <tr><td>결제 알림 문구(붙여넣기 또는 안드로이드 앱)</td><td>카드별 이번 달 실적 계산</td><td>이 기기 안에만</td></tr>
+    <tr><td>방문 통계</td><td>방문 수, 유입 경로, 기기 종류 집계 (Vercel Web Analytics)</td><td>개인을 알아볼 수 없는 집계 정보</td></tr>
+  </table></div>
+
+  <h2>2. 함께 쓰는 외부 서비스</h2>
+  <ul>
+    <li><b>카카오 지도·로컬 API</b>: 지도 표시와 주변 가게 검색</li>
+    <li><b>공공데이터포털 (한국조폐공사 지역사랑상품권 가맹점 정보)</b>: 지역화폐 가맹점 검색</li>
+    <li><b>Vercel</b>: 사이트 호스팅과 방문 통계</li>
+    <li><b>구글폼</b>: 의견 보내기 (보내실 때만, 적으신 내용만 전달돼요)</li>
+  </ul>
+
+  <h2>3. 정보 지우기</h2>
+  <p>브라우저에서 이 사이트의 데이터(사이트 데이터·쿠키)를 지우거나, 홈 화면 앱을 삭제하면 기기에 저장된 카드와 결제 기록이 모두 지워져요. 서버에는 지울 개인 정보가 남아 있지 않아요.</p>
+
+  <h2>4. 위치 권한</h2>
+  <p>위치 권한을 허용하지 않아도 사이트는 열리고, 기본 위치(성남시청) 기준으로 보여드려요. 권한은 브라우저나 휴대폰 설정에서 언제든 끌 수 있어요.</p>
+
+  <h2>5. 안내</h2>
+  <p>카드 혜택과 가맹점 정보는 공개 자료를 정리한 것이라 실제와 다를 수 있어요. 결제 전 카드사·지역화폐 앱에서 최종 확인해 주세요.</p>
+  <p class="mute">문의는 사이트의 <b>의견 보내기</b>를 이용해 주세요.</p>
+</main>
+</body>
+</html>

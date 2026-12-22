@@ -1,0 +1,16 @@
+{
+  "name": "카드레이더 · 내 주변 지역화폐 가맹점과 카드 혜택",
+  "short_name": "카드레이더",
+  "description": "주변 가게가 지역화폐 가맹점인지, 내 카드 중 무엇이 가장 이득인지 지도에서 보여줘요.",
+  "lang": "ko",
+  "start_url": "/?src=pwa",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f2f4f6",
+  "theme_color": "#ffffff",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

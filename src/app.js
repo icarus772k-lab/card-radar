@@ -294,6 +294,24 @@ $('locBtn').onclick = async () => {
   b.classList.remove('busy');
 };
 
+/* ---------- 홈 화면 설치(PWA)와 의견 보내기 ---------- */
+let deferredInstall = null;
+const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredInstall = e; if (!standalone()) $('instBtn').hidden = false; });
+if (!standalone() && isIOS) $('instBtn').hidden = false;
+$('instBtn').onclick = async () => {
+  if (deferredInstall) { deferredInstall.prompt(); const r = await deferredInstall.userChoice; if (r.outcome === 'accepted') $('instBtn').hidden = true; deferredInstall = null; return; }
+  $('instHow').innerHTML = isIOS
+    ? '사파리 아래쪽 <b>공유 버튼(네모에 화살표)</b>을 누르고 <b>홈 화면에 추가</b>를 고르세요.'
+    : '브라우저 메뉴(⋮)에서 <b>홈 화면에 추가</b> 또는 <b>앱 설치</b>를 고르세요.';
+  $('instSheet').hidden = false;
+};
+$('instClose').onclick = () => { $('instSheet').hidden = true; };
+window.addEventListener('appinstalled', () => { $('instBtn').hidden = true; });
+if (CFG.feedbackUrl) { $('fbLink').href = CFG.feedbackUrl; $('fbLink').hidden = false; }
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('/sw.js').catch(() => {});
+
 /* ---------- 시작 ---------- */
 function loadKakaoSdk() {
   return new Promise(res => {
