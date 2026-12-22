@@ -26,7 +26,7 @@ export function pick(row, k) {
 export function catOfType(t = '', n = '', code = '') {
   const nm = String(n), c3 = String(code).slice(0, 3);
   // 이름에 '카페'가 들어가도 카페가 아닌 곳
-  const notCafe = /스터디|독서실|키즈|룸카페|보드게임|만화|PC|피씨|애견|고양이|과일|네일|공부/i.test(nm);
+  const notCafe = /스터디|독서실|키즈|룸카페|보드게임|만화|PC|피씨|애견|고양이|과일|네일|공부|당구|노래|도서관/i.test(nm);
   if (/^(85|86)/.test(c3)) return 'etc';                         // 교육·보건(학원·병원)
   if (/약국/.test(nm)) return 'pharm';
   if (/미용|헤어|hair|이발|바버|barber/i.test(nm)) return 'hair';
