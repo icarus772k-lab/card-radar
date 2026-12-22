@@ -42,7 +42,7 @@ function renderCats() {
 function renderList() {
   const ps = visible();
   const its = lcOnly ? ps : ps.concat(ONLINE.filter(o => cat === 'all' || o.c === cat).map(o => ({ ...o, online: 1 })));
-  $('sum').innerHTML = `근처 가게 <b>${ps.length}곳</b> · 지역화폐 가맹점 <b>${ps.filter(p => p.lc).length}곳</b>${demo ? ' · <span class="demo">샘플 데이터</span>' : ''}`;
+  $('sum').innerHTML = `근처 가게 <b>${ps.length}곳</b>${ps.length > MAXPIN ? ` (지도에는 가까운 ${MAXPIN}곳)` : ''} · 지역화폐 가맹점 <b>${ps.filter(p => p.lc).length}곳</b>${demo ? ' · <span class="demo">샘플 데이터</span>' : ''}`;
   $('list').innerHTML = its.map(p => {
     const r = rank(p, S, tierOf), top = r[0];
     const badges = p.online ? '<div class="badges"><span class="bd">온라인·상황별</span></div>'
@@ -56,6 +56,9 @@ function renderList() {
     return `<div class="item${sel === p.n ? ' on' : ''}" role="button" tabindex="0" data-p="${esc(p.n)}"><div class="ih"><b>${esc(p.n)}</b><span>${CAT[p.c] || ''}${p.online ? '' : ' · ' + fmtD(p.d)}</span></div>${badges}${best}${alt ? `<div class="alt">차선: ${alt}</div>` : ''}${links}</div>`;
   }).join('') || '<div class="empty">조건에 맞는 가게가 근처에 없어요.</div>';
 }
+// 지도에는 가까운 순으로 최대 150개만 (목록에는 전부)
+const MAXPIN = 150;
+const pinned = () => { const v = visible(); const top = v.slice(0, MAXPIN); const s = sel && v.find(p => p.n === sel); if (s && !top.includes(s)) top.push(s); return top; };
 const pinColor = p => { const t = rank(p, S, tierOf)[0]; return t && t.v > 0 ? (t.lc ? 'g' : 'b') : 'n'; };
 
 function renderSvgMap() {
@@ -65,7 +68,7 @@ function renderSvgMap() {
   let g = ''; for (let i = -400; i <= 400; i += 20) g += `<path d="M${i} -400V400M-400 ${i}H400" stroke="var(--grid)"/>`;
   const rings = [500, 1000, 2000].map(d => `<circle r="${R(d)}" fill="none" stroke="var(--ring)" stroke-dasharray="2 3"/><text x="${(R(d) * .72 + 2).toFixed(1)}" y="${(R(d) * .72 + 6).toFixed(1)}" font-size="6" fill="var(--mute)">${fmtD(d)}</text>`).join('');
   const col = { g: 'var(--green)', b: 'var(--card)', n: '#8b95a1' };
-  const pins = visible().map(p => {
+  const pins = pinned().map(p => {
     const dx = (p.lng - pos.lng) * k * cos, dy = -(p.lat - pos.lat) * k, d = Math.hypot(dx, dy) || 1, s = R(d) / d;
     const x = dx * s, y = dy * s, on = sel === p.n;
     const lab = on ? `<g transform="translate(0 -20)"><rect x="${-p.n.length * 3.4 - 5}" y="-7" width="${p.n.length * 6.8 + 10}" height="11" rx="5.5" fill="var(--sf)" stroke="var(--line)"/><text y="1.5" text-anchor="middle" font-size="6.5" font-weight="700" fill="var(--ink)">${esc(p.n)}</text></g>` : '';
@@ -81,7 +84,7 @@ function renderKakaoMap() {
     meOv = new K.CustomOverlay({ map: kmap, position: new K.LatLng(pos.lat, pos.lng), content: '<div class="me"></div>', zIndex: 5 });
   }
   overlays.forEach(o => o.setMap(null)); overlays = [];
-  for (const p of visible()) {
+  for (const p of pinned()) {
     const el = document.createElement('div');
     el.className = `kpin ${pinColor(p)}${sel === p.n ? ' on' : ''}`;
     el.dataset.p = p.n;

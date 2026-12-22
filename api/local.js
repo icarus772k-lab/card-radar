@@ -57,7 +57,8 @@ async function byEmd(code) {
     if (!x.ok || !j) throw new Error(`가맹점 API ${x.status}`);
     const data = j.data || j.response?.body?.items?.item || [];
     rows.push(...data);
-    if (data.length < 1000 || (j.totalCount && rows.length >= j.totalCount)) break;
+    const total = j.matchCount ?? j.totalCount;
+    if (data.length < 1000 || (total && rows.length >= total)) break;
   }
   cache.set(code, { t: Date.now(), rows });
   return rows;
