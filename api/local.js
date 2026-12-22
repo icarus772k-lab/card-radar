@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { toMerchant } from './_merchant.js';
 
-const MINT = process.env.MINT_API_URL || 'https://apis.data.go.kr/B190001/localFranchisesV3';
+const MINT = process.env.MINT_API_URL || 'https://apis.data.go.kr/B190001/localFranchisesV3/franchiseV3';
 let FILE = null;
 const loadFile = () => {
   if (FILE) return FILE;
