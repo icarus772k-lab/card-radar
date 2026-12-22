@@ -3,8 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>내 카드 혜택 레이더</title>
+<title>카드레이더 · 내 주변 지역화폐 가맹점과 카드 혜택</title>
 <meta name="theme-color" content="#ffffff">
+<meta name="description" content="지금 있는 곳 주변 가게가 지역화폐 가맹점인지, 내 카드 중 무엇이 가장 이득인지 지도에서 바로 보여줘요.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://card-radar-nu.vercel.app/">
+<meta property="og:title" content="카드레이더 · 내 주변 지역화폐 가맹점과 카드 혜택">
+<meta property="og:description" content="지도에서 지역화폐 가맹점을 한눈에, 가게마다 가장 이득인 결제수단까지. 카드 정보는 내 폰에만 저장돼요.">
+<meta property="og:image" content="https://card-radar-nu.vercel.app/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
+<script defer src="/_vercel/insights/script.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
@@ -23,16 +34,15 @@
     <div class="legend"><span><i style="background:var(--green)"></i>내 지역화폐 결제</span><span><i style="background:#20a4a4"></i>다른 지역화폐 가맹점</span><span><i style="background:var(--card)"></i>카드 결제</span><span><i style="background:var(--blue);box-shadow:0 0 0 2px #fff,0 0 0 4px #3182f655"></i>내 위치</span></div>
     <button id="locBtn" class="locbtn" aria-label="내 위치로 이동"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
   </div>
-  <section class="sheet pad"><div class="grab"></div><p class="sum" id="sum">주변 가게를 찾는 중…</p><div id="list"></div></section>
+  <section class="sheet pad"><div class="grab"></div><p class="sum" id="sum">주변 가게를 찾는 중…</p><div id="intro"></div><div id="list"></div></section>
 </main>
 
 <main id="vWallet" class="wallet pad" hidden>
   <h2>지역화폐</h2>
   <div class="box">
-    <div class="lcard"><div class="lface">지역화폐</div>
-      <div><label class="sw" for="lcOn"><span><b id="lcName">성남사랑상품권</b><br><span class="hint">가맹점이면 충전 할인만큼 이득이에요</span></span><input type="checkbox" id="lcOn"></label></div></div>
-    <div class="row"><label for="lcRate">충전 할인율</label><select id="lcRate"></select></div>
-    <p class="hint">할인율과 월 충전 한도는 시기마다 바뀌어요. 지역화폐 앱에서 현재 조건을 확인해 맞춰 주세요.</p>
+    <div id="locals"></div>
+    <div id="localSug"></div>
+    <p class="hint">할인율과 월 충전 한도는 지역·시기마다 달라요. 지역화폐 앱에서 현재 조건을 확인해 맞춰 주세요.</p>
   </div>
 
   <h2>결제 알림</h2>
@@ -52,9 +62,20 @@
   <h2>신용·체크카드</h2>
   <div class="issuers" id="issuers"></div>
   <div class="cards" id="cards"></div>
+  <button class="btn add" id="addCardBtn" type="button">+ 내 카드 직접 추가</button>
+  <form id="addCard" class="box addcard" hidden>
+    <b>목록에 없는 카드 추가</b>
+    <div class="row"><label for="acIss">카드사</label><select id="acIss"></select><label for="acKind">종류</label><select id="acKind"></select></div>
+    <label for="acName" class="hint">카드 이름</label>
+    <input id="acName" type="text" maxlength="40" placeholder="예) 국민 노리2 체크" autocomplete="off">
+    <span class="hint">혜택 (업종별 할인·적립률)</span>
+    <div id="benRows"></div>
+    <div class="row"><button class="btn" type="button" id="addBen">+ 혜택 줄 추가</button><button class="btn pri" type="submit">저장</button></div>
+    <p class="hint">카드사 홈페이지의 주요 혜택만 적어도 충분해요. 실적 조건은 따로 계산하지 않아요.</p>
+  </form>
 </main>
 
-<p class="foot pad">혜택은 2026년 12월 카드사 홈페이지와 비교 사이트 기준이며 실제 조건은 카드사에서 확인하세요. 추천 순서는 할인·적립률을 대략 비교한 추정치입니다. 장소 정보는 카카오, 지역화폐 가맹점은 공공데이터포털 전국지역화폐가맹점 표준데이터를 사용합니다.</p>
+<p class="foot pad">혜택은 2026년 12월 카드사 홈페이지와 비교 사이트 기준이며 실제 조건은 카드사에서 확인하세요. 추천 순서는 할인·적립률을 대략 비교한 추정치입니다. 장소 정보는 카카오, 지역화폐 가맹점은 공공데이터포털 한국조폐공사 가맹점 정보를 사용합니다. 위치는 주변 가게를 찾는 데만 쓰고 저장하지 않으며, 카드와 결제 기록은 이 기기 안에만 저장됩니다.</p>
 
 <nav class="tabs" aria-label="화면 전환">
   <button id="tNear" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>주변</button>

@@ -17,7 +17,7 @@ export function demoData(pos) {
   for (const [n, c, d, a, lc] of P) {
     const p = { n, c, d, b: BR[n] || null, ...off(d, a) };
     places.push(p);
-    if (lc) merchants.push({ n, c, d, ...off(d, a) });
+    if (lc) merchants.push({ n, c, d, area: '성남시', ...off(d, a) });
   }
   return { places, merchants };
 }

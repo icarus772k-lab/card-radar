@@ -3,10 +3,16 @@ import { CARDS, LOCAL } from './cards.js';
 const weekend = (now = new Date()) => [0, 6].includes(now.getDay());
 
 // 장소 하나에 대해 결제수단별 최선 혜택을 높은 순으로
-export function rank(p, S, tierOf, now = new Date()) {
+export function rank(p, S, tierOf, now = new Date(), cards = CARDS) {
   const out = [];
-  if (p.lc && p.own !== false && S.lcOn) out.push({ c: LOCAL, b: { t: `충전 할인 ${S.lcRate}%가 적용된 지역화폐로 결제` }, v: S.lcRate, lc: 1 });
-  for (const c of CARDS) {
+  if (p.lc) {
+    if (S.locals) {
+      // 이 가게 지역(시·군·구)의 지역화폐를 내가 등록해 뒀을 때만
+      const L = S.locals[p.area];
+      if (L && L.on) out.push({ c: { ...LOCAL, name: L.name }, b: { t: `충전 할인 ${L.rate}%가 적용된 지역화폐로 결제` }, v: L.rate, lc: 1 });
+    } else if (p.own !== false && S.lcOn) out.push({ c: LOCAL, b: { t: `충전 할인 ${S.lcRate}%가 적용된 지역화폐로 결제` }, v: S.lcRate, lc: 1 });
+  }
+  for (const c of cards) {
     if (!S.own[c.id]) continue;
     const ti = tierOf(c);
     let best = null;

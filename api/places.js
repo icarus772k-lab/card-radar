@@ -39,7 +39,7 @@ export default async function handler(req, res) {
     const places = docs.filter(d => !seen.has(d.id) && seen.add(d.id)).map(d => ({
       n: d.place_name, c: catOf(d), lat: +d.y, lng: +d.x, addr: d.road_address_name || d.address_name, url: d.place_url
     }));
-    res.setHeader('Cache-Control', 's-maxage=600');
+    res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400');
     res.status(200).json({ places });
   } catch (e) {
     res.status(502).json({ error: String(e) });

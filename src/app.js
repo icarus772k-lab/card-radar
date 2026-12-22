@@ -17,11 +17,15 @@ let S = load();
 const save = () => persist(S);
 let pos = null, all = [], demo = false, cat = 'all', lcOnly = false, sel = null, iss = '신한', kmap = null, overlays = [], meOv = null;
 
-LOCAL.name = CFG.localName || LOCAL.name;
+// 기본 카드 + 사용자가 직접 추가한 카드
+const cards = () => CARDS.concat(S.custom || []);
+const R = p => rank(p, S, tierOf, new Date(), cards());
+const KNOWN_LOCAL = { '성남시': '성남사랑상품권' };
+const localName = area => KNOWN_LOCAL[area] || `${area} 지역화폐`;
 
 // 실적 구간: 지난달 결제 알림이 있으면 자동, 없으면 수동 선택값
 const tierInfo = c => autoTier(c, S.tx);
-const tierOf = c => tierInfo(c)?.tier ?? (S.tier[c.id] ?? 0);
+const tierOf = c => tierInfo(c)?.tier ?? (S.tier[c.id] ?? (c.custom ? 0 : Math.min(1, c.tiers.length - 1)));
 const bg = c => S.photo[c.id] ? `background-image:url(${S.photo[c.id]})` : `background-image:linear-gradient(135deg,${c.g[0]},${c.g[1]})`;
 
 /* ---------- 주변 ---------- */
@@ -42,14 +46,16 @@ function renderCats() {
 function renderList() {
   const ps = visible();
   const its = lcOnly ? ps : ps.concat(ONLINE.filter(o => cat === 'all' || o.c === cat).map(o => ({ ...o, online: 1 })));
-  $('sum').innerHTML = `근처 가게 <b>${ps.length}곳</b>${ps.length > MAXPIN ? ` (지도에는 가까운 ${MAXPIN}곳)` : ''} · 지역화폐 가맹점 <b>${ps.filter(p => p.lc).length}곳</b>${ps.some(p => p.lc && !p.own) ? ` (${esc(CFG.localShort || '내 지역화폐')} 사용 가능 ${ps.filter(p => p.lc && p.own).length}곳)` : ''}${demo ? ' · <span class="demo">샘플 데이터</span>' : ''}`;
+  const mine = ps.filter(p => p.lc && p.own).length;
+  $('sum').innerHTML = `근처 가게 <b>${ps.length}곳</b>${ps.length > MAXPIN ? ` (지도에는 가까운 ${MAXPIN}곳)` : ''} · 지역화폐 가맹점 <b>${ps.filter(p => p.lc).length}곳</b>${mine ? ` (내 지역화폐 ${mine}곳)` : ''}${demo ? ' · <span class="demo">샘플 데이터</span>' : ''}`;
+  renderIntro();
   $('list').innerHTML = its.map(p => {
-    const r = rank(p, S, tierOf), top = r[0];
+    const r = R(p), top = r[0];
     const badges = p.online ? '<div class="badges"><span class="bd">온라인·상황별</span></div>'
       : `<div class="badges">${p.lc ? `<span class="bd ${p.own ? 'ok' : 'lo'}">${lcLabel(p)}</span>` : '<span class="bd">지역화폐 사용 불가</span>'}</div>`;
     const best = top && top.v > 0
-      ? `<div class="best${top.lc ? ' lc' : ''}"><div class="mini" style="${bg(top.c)}">${top.lc ? '₩' : ''}</div><div class="t"><b>${esc(top.c.name)}</b><small>${esc(top.b.t)}${top.b.n ? ' · ' + esc(top.b.n) : ''}</small></div><span class="v">${top.lc ? S.lcRate + '% 이득' : '추천'}</span></div>`
-      : `<div class="none">${r.length ? '실적 조건 미충족이라 지금은 받을 혜택이 없어요' : '가진 카드 중 해당 혜택이 없어요'}</div>`;
+      ? `<div class="best${top.lc ? ' lc' : ''}"><div class="mini" style="${bg(top.c)}">${top.lc ? '₩' : ''}</div><div class="t"><b>${esc(top.c.name)}</b><small>${esc(top.b.t)}${top.b.n ? ' · ' + esc(top.b.n) : ''}</small></div><span class="v">${top.lc ? top.v + '% 이득' : '추천'}</span></div>`
+      : `<div class="none">${r.length ? '실적 조건 미충족이라 지금은 받을 혜택이 없어요' : (hasWallet() ? '가진 카드 중 해당 혜택이 없어요' : '내 지갑에 카드를 등록하면 추천해 드려요')}</div>`;
     const alt = r.slice(1).filter(x => x.v > 0).map(x => esc(x.c.name)).join(', ');
     const q = encodeURIComponent(p.n);
     const links = p.online ? '' : `<div class="links"><a href="https://map.kakao.com/link/search/${q}" target="_blank" rel="noopener">카카오맵</a><a href="https://map.naver.com/p/search/${q}" target="_blank" rel="noopener">네이버지도</a></div>`;
@@ -59,7 +65,7 @@ function renderList() {
 // 지도에는 가까운 순으로 최대 150개만 (목록에는 전부)
 const MAXPIN = 150;
 const pinned = () => { const v = visible(); const top = v.slice(0, MAXPIN); const s = sel && v.find(p => p.n === sel); if (s && !top.includes(s)) top.push(s); return top; };
-const pinColor = p => { if (p.lc && !p.own) return 'o'; const t = rank(p, S, tierOf)[0]; return t && t.v > 0 ? (t.lc ? 'g' : 'b') : 'n'; };
+const pinColor = p => { if (p.lc && !p.own) return 'o'; const t = R(p)[0]; return t && t.v > 0 ? (t.lc ? 'g' : 'b') : 'n'; };
 
 function renderSvgMap() {
   const svg = $('svgmap'); svg.hidden = false;
@@ -114,7 +120,7 @@ function ingest(item) {
   const key = sourceKey(p);
   // 카드사에 내 카드가 한 장뿐이면 자동 연결
   if (!(key in S.map)) {
-    const same = CARDS.filter(c => S.own[c.id] && p.issuer && c.iss === p.issuer && (!p.check || c.kind === '체크'));
+    const same = cards().filter(c => S.own[c.id] && p.issuer && c.iss === p.issuer && (!p.check || c.kind === '체크'));
     S.map[key] = same.length === 1 ? same[0].id : null;
   }
   const tx = { id, ...p, key, cardId: S.map[key], pkg: item.pkg || null };
@@ -133,32 +139,30 @@ function renderNoti(msg) {
     const b = $('notiOpen'); if (b) b.onclick = openNotiSettings;
   });
   const keys = Object.keys(S.map).filter(k => !S.map[k]);
-  $('notiMap').innerHTML = keys.map(k => `<div class="row"><label for="m-${esc(k)}">새 카드 <b>${esc(k)}</b> 은 어떤 카드인가요?</label><select id="m-${esc(k)}" data-map="${esc(k)}"><option value="">선택</option>${CARDS.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}<option value="-">내 카드 아님</option></select></div>`).join('');
-  const name = id => CARDS.find(c => c.id === id)?.name || (id === '-' ? '제외' : '카드 미지정');
+  $('notiMap').innerHTML = keys.map(k => `<div class="row"><label for="m-${esc(k)}">새 카드 <b>${esc(k)}</b> 은 어떤 카드인가요?</label><select id="m-${esc(k)}" data-map="${esc(k)}"><option value="">선택</option>${cards().map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}<option value="-">내 카드 아님</option></select></div>`).join('');
+  const name = id => cards().find(c => c.id === id)?.name || (id === '-' ? '제외' : '카드 미지정');
   $('notiList').innerHTML = S.tx.slice(0, 8).map(t => `<li><span><b>${esc(t.merchant || '가맹점 미상')}</b><small>${new Date(t.ts).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })} · ${esc(t.key)} → ${esc(name(t.cardId))}</small></span><span class="${t.amount < 0 ? 'neg' : ''}">${won(t.amount)}</span><button class="x" data-del="${esc(t.id)}" aria-label="삭제">×</button></li>`).join('') || '<li class="hint">아직 기록된 결제가 없어요.</li>';
   $('notiMsg').textContent = msg || '';
 }
 
 /* ---------- 지갑 ---------- */
 function renderWallet() {
-  $('lcName').textContent = LOCAL.name;
-  $('lcOn').checked = !!S.lcOn;
-  $('lcRate').innerHTML = [5, 6, 7, 8, 10].map(r => `<option value="${r}" ${r === S.lcRate ? 'selected' : ''}>${r}%</option>`).join('');
-  $('issuers').innerHTML = ISSUERS.map(i => { const n = CARDS.filter(c => c.iss === i && S.own[c.id]).length; return `<button class="iss" data-i="${i}" aria-pressed="${iss === i}">${i}${n ? `<span>${n}장</span>` : ''}</button>`; }).join('');
-  const cs = CARDS.filter(c => c.iss === iss);
+  renderLocals();
+  $('issuers').innerHTML = ISSUERS.concat(['기타']).map(i => { const n = cards().filter(c => c.iss === i && S.own[c.id]).length; return `<button class="iss" data-i="${i}" aria-pressed="${iss === i}">${i}${n ? `<span>${n}장</span>` : ''}</button>`; }).join('');
+  const cs = cards().filter(c => c.iss === iss);
   $('cards').innerHTML = cs.length ? cs.map(c => {
     const ti = tierOf(c), auto = tierInfo(c), pg = progress(c, S.tx);
     const pct = pg.next ? Math.min(100, pg.total / pg.next * 100) : 100;
     const prog = c.th ? `<div class="prog"><div class="pl"><span>이번 달 ${man(pg.total)}</span><span>${pg.next ? `다음 구간까지 ${man(pg.next - pg.total)}` : '최고 구간'}</span></div><div class="bar"><i style="width:${pct}%"></i></div></div>` : '';
     return `<div class="cc"><div class="face${S.photo[c.id] ? ' photo' : ''}" style="${bg(c)}"><div class="chp"></div><div><div class="nm">${esc(c.name)}</div><div class="is">${c.iss}카드 · ${c.kind}</div></div></div>
     <label class="own"><input type="checkbox" data-own="${c.id}" ${S.own[c.id] ? 'checked' : ''}> 보유 중 ${c.disc ? `<span class="pill">${c.disc}</span>` : ''}${c.chk ? `<span class="pill">${c.chk}</span>` : ''}</label>
-    <div class="row"><label for="t-${c.id}">전월실적</label>${auto
+    ${c.custom ? '' : `<div class="row"><label for="t-${c.id}">전월실적</label>${auto
       ? `<b>${c.tiers[ti]}</b><span class="pill ok">결제 알림 기준 자동 · 지난달 ${man(auto.total)}</span>`
-      : `<select id="t-${c.id}" data-tier="${c.id}">${c.tiers.map((t, i) => `<option value="${i}" ${i === ti ? 'selected' : ''}>${t}</option>`).join('')}</select>`}<span class="hint">${c.limit[ti]}</span></div>
+      : `<select id="t-${c.id}" data-tier="${c.id}">${c.tiers.map((t, i) => `<option value="${i}" ${i === ti ? 'selected' : ''}>${t}</option>`).join('')}</select>`}<span class="hint">${esc(c.limit[ti] || '')}</span></div>`}
     ${prog}
     <ul class="ben">${c.ben.map(b => `<li class="${(b.v[ti] || 0) === 0 ? 'off' : ''}">${esc(b.t)}</li>`).join('')}</ul>
-    <div class="row"><label class="up"><input type="file" accept="image/*" data-photo="${c.id}">내 카드 사진 등록</label>${S.photo[c.id] ? `<button class="btn" data-rm="${c.id}">사진 지우기</button>` : ''}</div></div>`;
-  }).join('') : `<p class="hint">${iss}카드는 아직 등록된 카드가 없어요.</p>`;
+    <div class="row"><label class="up"><input type="file" accept="image/*" data-photo="${c.id}">내 카드 사진 등록</label>${S.photo[c.id] ? `<button class="btn" data-rm="${c.id}">사진 지우기</button>` : ''}${c.custom ? `<button class="btn" data-delcard="${c.id}">카드 삭제</button>` : ''}</div></div>`;
+  }).join('') : `<p class="hint">${iss === '기타' ? '' : iss + '카드는 '}아직 등록된 카드가 없어요. 아래 <b>내 카드 직접 추가</b>로 넣어 주세요.</p>`;
   renderNoti();
 }
 
@@ -182,8 +186,15 @@ $('cats').onclick = e => {
 $('list').onclick = e => { if (e.target.closest('a')) return; const b = e.target.closest('[data-p]'); b && select(b.dataset.p); };
 $('list').onkeydown = e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-p]')) { e.preventDefault(); select(e.target.dataset.p); } };
 $('svgmap').onclick = e => { const b = e.target.closest('[data-p]'); b && select(b.dataset.p, true); };
-$('lcOn').onchange = e => { S.lcOn = e.target.checked ? 1 : 0; save(); };
-$('lcRate').onchange = e => { S.lcRate = +e.target.value; save(); };
+$('locals').onchange = e => {
+  const a = e.target.dataset.area; if (!a || !S.locals[a]) return;
+  if (e.target.matches('input[type=checkbox]')) S.locals[a].on = e.target.checked ? 1 : 0;
+  if (e.target.matches('select')) S.locals[a].rate = +e.target.value;
+  save(); refreshOwn();
+};
+$('locals').onclick = e => { const b = e.target.closest('[data-dellocal]'); if (!b) return; delete S.locals[b.dataset.dellocal]; save(); refreshOwn(); renderLocals(); };
+$('localSug').onclick = e => { const b = e.target.closest('[data-addlocal]'); if (!b) return; const a = b.dataset.addlocal; S.locals[a] = { name: localName(a), rate: 7, on: 1 }; save(); refreshOwn(); renderLocals(); };
+$('cards').addEventListener('click', e => { const b = e.target.closest('[data-delcard]'); if (!b) return; S.custom = S.custom.filter(c => c.id !== b.dataset.delcard); delete S.own[b.dataset.delcard]; save(); renderWallet(); });
 $('issuers').onclick = e => { const b = e.target.closest('[data-i]'); if (!b) return; iss = b.dataset.i; renderWallet(); };
 $('cards').onchange = e => {
   const t = e.target;
@@ -205,10 +216,54 @@ $('notiForm').onsubmit = e => {
 $('notiMap').onchange = e => { const k = e.target.dataset.map; if (!k) return; S.map[k] = e.target.value || null; S.tx.forEach(t => { if (t.key === k) t.cardId = S.map[k]; }); save(); renderWallet(); };
 $('notiList').onclick = e => { const b = e.target.closest('[data-del]'); if (!b) return; S.tx = S.tx.filter(t => t.id !== b.dataset.del); save(); renderWallet(); };
 
-// 이 가맹점의 지역화폐가 내가 가진 것(config.localRegion, 성남=4113)인지
-const REG = String(CFG.localRegion || '');
-const markOwn = p => (p.lc ? { ...p, own: !REG || !p.rgn || String(p.rgn).startsWith(REG) } : p);
-const lcLabel = p => p.own ? `${esc(CFG.localShort || '지역화폐')} 가맹점` : `${esc(p.area || '다른 지역')} 지역화폐 가맹점`;
+// 이 가맹점의 지역화폐(가게 주소의 시·군·구)를 내가 지갑에 등록했는지
+const markOwn = p => (p.lc ? { ...p, own: !!S.locals[p.area] } : p);
+const refreshOwn = () => { all = all.map(markOwn); };
+const lcLabel = p => p.own ? `${esc(S.locals[p.area].name)} 가맹점` : `${esc(p.area ? localName(p.area) : '지역화폐')} 가맹점`;
+const hasWallet = () => Object.values(S.own).some(Boolean) || Object.keys(S.locals).length > 0;
+
+// 처음 온 사람에게: 지갑이 비어 있으면 안내, 이 동네 지역화폐가 있으면 바로 추가 제안
+function nearbyAreas() {
+  const cnt = {};
+  all.forEach(p => { if (p.lc && p.area && !S.locals[p.area]) cnt[p.area] = (cnt[p.area] || 0) + 1; });
+  return Object.entries(cnt).sort((a, b) => b[1] - a[1]);
+}
+function renderIntro() {
+  const sug = nearbyAreas()[0];
+  let h = '';
+  if (sug) h += `<div class="intro"><div><b>이 동네 지역화폐: ${esc(localName(sug[0]))}</b><span>근처 가맹점 ${sug[1]}곳. 가지고 계시면 등록해 두세요.</span></div><button class="btn pri" data-addlocal="${esc(sug[0])}">내 지갑에 추가</button></div>`;
+  if (!Object.values(S.own).some(Boolean)) h += `<div class="intro"><div><b>가진 카드를 등록해 보세요</b><span>가게마다 어떤 카드가 가장 이득인지 알려드려요. 카드 정보는 이 기기에만 저장돼요.</span></div><button class="btn pri" id="goWallet">내 지갑으로</button></div>`;
+  $('intro').innerHTML = h;
+}
+$('intro').onclick = e => {
+  if (e.target.closest('#goWallet')) return view(true);
+  const b = e.target.closest('[data-addlocal]'); if (!b) return;
+  const a = b.dataset.addlocal; S.locals[a] = { name: localName(a), rate: 7, on: 1 }; save(); refreshOwn(); near();
+};
+
+function renderLocals() {
+  const ks = Object.keys(S.locals);
+  $('locals').innerHTML = ks.map(a => { const L = S.locals[a]; return `<div class="lrow"><div class="lface">₩</div><div class="lmid"><b>${esc(L.name)}</b><span class="hint">${esc(a)} 가맹점에서 사용</span><div class="row"><label for="lr-${esc(a)}">충전 할인율</label><select id="lr-${esc(a)}" data-area="${esc(a)}">${[3, 5, 6, 7, 8, 10, 15].map(r => `<option value="${r}" ${r === L.rate ? 'selected' : ''}>${r}%</option>`).join('')}</select><button class="btn" data-dellocal="${esc(a)}">삭제</button></div></div><label class="sw" aria-label="${esc(L.name)} 사용"><input type="checkbox" data-area="${esc(a)}" ${L.on ? 'checked' : ''}></label></div>`; }).join('') || '<p class="hint">등록한 지역화폐가 없어요.</p>';
+  const sug = nearbyAreas();
+  $('localSug').innerHTML = sug.length ? `<p class="hint">지금 위치 근처 지역화폐</p><div class="row">${sug.slice(0, 4).map(([a, n]) => `<button class="btn" data-addlocal="${esc(a)}">+ ${esc(localName(a))} (${n}곳)</button>`).join('')}</div>` : '';
+}
+
+/* 카드 직접 추가 */
+const kindOpts = ['신용', '체크'];
+function benRow() { return `<div class="row brow"><select aria-label="업종"><option value="*">모든 가맹점</option>${Object.entries(CAT).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select><input type="number" min="0" max="100" step="0.1" inputmode="decimal" aria-label="할인·적립률(%)" placeholder="%"><select aria-label="방식"><option>할인</option><option>적립</option></select></div>`; }
+$('addCardBtn').onclick = () => { $('addCard').hidden = !$('addCard').hidden; if (!$('benRows').children.length) $('benRows').innerHTML = benRow(); $('acIss').innerHTML = ISSUERS.concat(['기타']).map(i => `<option ${i === iss ? 'selected' : ''}>${i}</option>`).join(''); $('acKind').innerHTML = kindOpts.map(k => `<option>${k}</option>`).join(''); };
+$('addBen').onclick = () => $('benRows').insertAdjacentHTML('beforeend', benRow());
+$('addCard').onsubmit = e => {
+  e.preventDefault();
+  const name = $('acName').value.trim(); if (!name) return $('acName').focus();
+  const ben = [...$('benRows').children].map(r => { const [cat, pct, how] = r.querySelectorAll('select,input'); const v = +pct.value; return v > 0 ? { cats: [cat.value], v: [v], t: `${cat.value === '*' ? '모든 가맹점' : CAT[cat.value]} ${v}% ${how.value}` } : null; }).filter(Boolean);
+  if (!ben.length) return $('benRows').querySelector('input')?.focus();
+  const id = 'u' + Date.now().toString(36);
+  const hue = [...name].reduce((a, ch) => a + ch.charCodeAt(0), 0) % 360;
+  S.custom = (S.custom || []).concat([{ id, custom: 1, iss: $('acIss').value, name, kind: $('acKind').value, g: [`hsl(${hue} 55% 35%)`, `hsl(${(hue + 40) % 360} 60% 60%)`], tiers: ['기본'], th: null, limit: [''], ben }]);
+  S.own[id] = 1; iss = $('acIss').value; save();
+  $('addCard').reset(); $('benRows').innerHTML = ''; $('addCard').hidden = true; renderWallet();
+};
 
 /* 내 위치로: 다시 위치를 잡고, 많이 움직였으면 주변 가게도 새로 불러옴 */
 async function refresh(p) {

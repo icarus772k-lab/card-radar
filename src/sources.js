@@ -23,7 +23,9 @@ async function getJSON(url) {
 
 // 실제 API → 실패하면 샘플 데이터
 export async function loadNearby(pos, radius = 1000) {
-  const q = `lat=${pos.lat}&lng=${pos.lng}&r=${radius}&region=${encodeURIComponent(CFG.localRegion || '')}`;
+  // 좌표를 약 100m 단위로 반올림 → 근처 사용자끼리 서버 캐시를 공유해 무료 호출 한도를 아낌
+  const rd = v => Math.round(v * 1000) / 1000;
+  const q = `lat=${rd(pos.lat)}&lng=${rd(pos.lng)}&r=${radius}`;
   try {
     const [pl, lc] = await Promise.all([getJSON(`${API}/api/places?${q}`), getJSON(`${API}/api/local?${q}`)]);
     const fix = x => ({ ...x, b: x.b || brandOf(x.n), d: Math.round(haversine(pos, x)) });

@@ -4,7 +4,7 @@
 //   환경변수: DATA_GO_KR_KEY(공공데이터 인증키), KAKAO_REST_KEY, (선택) MINT_API_URL
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { toMerchant } from './_merchant.js';
+import { toMerchant, areaOf } from './_merchant.js';
 
 const MINT = process.env.MINT_API_URL || 'https://apis.data.go.kr/B190001/localFranchisesV3/franchiseV3';
 let FILE = null;
@@ -79,7 +79,7 @@ export default async function handler(req, res) {
     const file = loadFile();
     if (file.length) {
       source = 'file';
-      for (const [n, la, lo, c, addr] of file) { const m = { n, lat: la, lng: lo, c, addr }; if (dist(me, m) <= r) merchants.push(m); }
+      for (const [n, la, lo, c, addr] of file) { const m = { n, lat: la, lng: lo, c, addr, area: areaOf(addr) }; if (dist(me, m) <= r) merchants.push(m); }
     } else if (process.env.DATA_GO_KR_KEY && process.env.KAKAO_REST_KEY) {
       source = 'live';
       const codes = await emdCodes(lat, lng, r);
@@ -94,7 +94,7 @@ export default async function handler(req, res) {
       if (req.query.debug) return res.status(200).json({ source, region, codes, count: merchants.length, last, first: merchants.slice(0, 3) });
     } else source = 'none';
     merchants.sort((a, b) => dist(me, a) - dist(me, b));
-    res.setHeader('Cache-Control', 's-maxage=1800');
+    res.setHeader('Cache-Control', 'public, s-maxage=21600, stale-while-revalidate=86400');
     res.status(200).json({ source, merchants: merchants.slice(0, 500) });
   } catch (e) {
     res.status(req.query.debug ? 200 : 502).json({ error: String(e.message || e), stack: req.query.debug ? String(e.stack).slice(0, 400) : undefined, last: req.query.debug ? last : undefined });
