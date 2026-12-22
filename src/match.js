@@ -57,7 +57,7 @@ export function mergeLocal(places, merchants) {
       if (used.has(i) || hit >= 0) return;
       if (haversine(p, m) <= 80 && nameSim(p.n, m.n) >= 0.5) hit = i;
     });
-    if (hit >= 0) { used.add(hit); const m = merchants[hit]; return { ...p, lc: 1, rgn: m.rgn, area: m.area }; }
+    if (hit >= 0) { used.add(hit); const m = merchants[hit]; return { ...p, lc: 1, rgn: m.rgn, area: m.area, pay: m.pay }; }
     return { ...p, lc: 0 };
   });
   merchants.forEach((m, i) => { if (!used.has(i)) out.push({ ...m, lc: 1, onlyLocal: 1 }); });

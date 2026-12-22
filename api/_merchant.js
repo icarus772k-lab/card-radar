@@ -53,13 +53,22 @@ export function catOfType(t = '', n = '', code = '') {
 }
 
 // 영업 중이 아닌 가맹점 제외
-export const active = row => !/해지|중지|탈퇴|폐업|휴업|정지/.test(pick(row, 'state'));
+// 가맹점 해지(이용상태 '해지'·코드 03)와 사업자 폐업·휴업 제외
+export const active = row =>
+  !/해지|중지|탈퇴/.test(String(row.frcs_reg_se_nm ?? row['가맹점 이용상태 구분명'] ?? '')) && String(row.frcs_reg_se ?? '') !== '03' &&
+  !/해지|중지|탈퇴|폐업|휴업|정지/.test(pick(row, 'state'));
+
+// 결제 유형: 카드 / 모바일 / 지류(종이상품권)
+export const payOf = row => {
+  const s = String(row.frcs_stlm_info_se_nm ?? row['가맹점 결제유형 구분명'] ?? '');
+  return ['카드', '모바일', '지류'].filter(k => s.includes(k));
+};
 
 export function toMerchant(row) {
   const n = pick(row, 'name'), lat = Number(pick(row, 'lat')), lng = Number(pick(row, 'lng'));
   if (!n || !lat || !lng || !active(row)) return null;
   const addr = pick(row, 'addr');
-  return { n, lat: +lat.toFixed(6), lng: +lng.toFixed(6), c: catOfType(pick(row, 'type'), n, pick(row, 'code')), addr, rgn: pick(row, 'region'), area: areaOf(addr) };
+  return { n, lat: +lat.toFixed(6), lng: +lng.toFixed(6), c: catOfType(pick(row, 'type'), n, pick(row, 'code')), addr, rgn: pick(row, 'region'), area: areaOf(addr), pay: payOf(row) };
 }
 
 // 주소에서 지역화폐가 속한 시·군·구 이름 (예: '경기 성남시 중원구…' → 성남시, '서울 종로구…' → 종로구)

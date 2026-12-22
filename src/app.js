@@ -56,7 +56,7 @@ function renderList() {
   $('list').innerHTML = its.slice(0, MAXLIST).map(p => {
     const r = R(p), top = r[0];
     const badges = p.online ? '<div class="badges"><span class="bd">온라인·상황별</span></div>'
-      : `<div class="badges">${p.lc ? `<span class="bd ${p.own ? 'ok' : 'lo'}">${lcLabel(p)}</span>` : '<span class="bd">지역화폐 사용 불가</span>'}</div>`;
+      : `<div class="badges">${p.lc ? `<span class="bd ${p.own ? 'ok' : 'lo'}">${lcLabel(p)}</span>${p.pay?.length ? `<span class="bd">${p.pay.join('·')}</span>` : ''}` : '<span class="bd">지역화폐 사용 불가</span>'}</div>`;
     const best = top && top.v > 0
       ? `<div class="best${top.lc ? ' lc' : ''}"><div class="mini" style="${bg(top.c)}">${top.lc ? '₩' : ''}</div><div class="t"><b>${esc(top.c.name)}</b><small>${esc(top.b.t)}${top.b.n ? ' · ' + esc(top.b.n) : ''}</small></div><span class="v">${top.lc ? top.v + '% 이득' : '추천'}</span></div>`
       : `<div class="none">${r.length ? '실적 조건 미충족이라 지금은 받을 혜택이 없어요' : (hasWallet() ? '가진 카드 중 해당 혜택이 없어요' : '내 지갑에 카드를 등록하면 추천해 드려요')}</div>`;
@@ -198,7 +198,7 @@ $('svgmap').onclick = e => { const b = e.target.closest('[data-p]'); b && select
 $('locals').onchange = e => {
   const a = e.target.dataset.area; if (!a || !S.locals[a]) return;
   if (e.target.matches('input[type=checkbox]')) S.locals[a].on = e.target.checked ? 1 : 0;
-  if (e.target.matches('select')) S.locals[a].rate = +e.target.value;
+  if (e.target.matches('select')) { if (e.target.dataset.k === 'pay') S.locals[a].pay = e.target.value; else S.locals[a].rate = +e.target.value; }
   save(); refreshOwn();
 };
 $('locals').onclick = e => { const b = e.target.closest('[data-dellocal]'); if (!b) return; delete S.locals[b.dataset.dellocal]; save(); refreshOwn(); renderLocals(); };
@@ -226,9 +226,16 @@ $('notiMap').onchange = e => { const k = e.target.dataset.map; if (!k) return; S
 $('notiList').onclick = e => { const b = e.target.closest('[data-del]'); if (!b) return; S.tx = S.tx.filter(t => t.id !== b.dataset.del); save(); renderWallet(); };
 
 // 이 가맹점의 지역화폐(가게 주소의 시·군·구)를 내가 지갑에 등록했는지
-const markOwn = p => (p.lc ? { ...p, own: !!S.locals[p.area] } : p);
+// 내가 쓰는 결제 방법(카드·모바일·지류)이 되는 가맹점만 '내 지역화폐'로 (예: 성남 아동수당 = 성남사랑 카드)
+const payOk = (L, p) => !L.pay || L.pay === 'all' || !p.pay?.length || p.pay.includes(L.pay);
+const markOwn = p => (p.lc ? { ...p, own: !!S.locals[p.area] && payOk(S.locals[p.area], p) } : p);
 const refreshOwn = () => { all = all.map(markOwn); };
-const lcLabel = p => p.own ? `${esc(S.locals[p.area].name)} 가맹점` : `${esc(p.area ? localName(p.area) : '지역화폐')} 가맹점`;
+const lcLabel = p => {
+  const L = S.locals[p.area];
+  if (p.own) return `${esc(L.name)} 가맹점`;
+  if (L) return `${esc(L.name)} 가맹점 · ${esc(L.pay)} 결제 안 됨`;
+  return `${esc(p.area ? localName(p.area) : '지역화폐')} 가맹점`;
+};
 const hasWallet = () => Object.values(S.own).some(Boolean) || Object.keys(S.locals).length > 0;
 
 // 처음 온 사람에게: 지갑이 비어 있으면 안내, 이 동네 지역화폐가 있으면 바로 추가 제안
@@ -252,7 +259,7 @@ $('intro').onclick = e => {
 
 function renderLocals() {
   const ks = Object.keys(S.locals);
-  $('locals').innerHTML = ks.map(a => { const L = S.locals[a]; return `<div class="lrow"><div class="lface">₩</div><div class="lmid"><b>${esc(L.name)}</b><span class="hint">${esc(a)} 가맹점에서 사용</span><div class="row"><label for="lr-${esc(a)}">충전 할인율</label><select id="lr-${esc(a)}" data-area="${esc(a)}">${[3, 5, 6, 7, 8, 10, 15].map(r => `<option value="${r}" ${r === L.rate ? 'selected' : ''}>${r}%</option>`).join('')}</select><button class="btn" data-dellocal="${esc(a)}">삭제</button></div></div><label class="sw" aria-label="${esc(L.name)} 사용"><input type="checkbox" data-area="${esc(a)}" ${L.on ? 'checked' : ''}></label></div>`; }).join('') || '<p class="hint">등록한 지역화폐가 없어요.</p>';
+  $('locals').innerHTML = ks.map(a => { const L = S.locals[a]; return `<div class="lrow"><div class="lface">₩</div><div class="lmid"><b>${esc(L.name)}</b><span class="hint">${esc(a)} 가맹점에서 사용</span><div class="row"><label for="lr-${esc(a)}">충전 할인율</label><select id="lr-${esc(a)}" data-area="${esc(a)}">${[3, 5, 6, 7, 8, 10, 15].map(r => `<option value="${r}" ${r === L.rate ? 'selected' : ''}>${r}%</option>`).join('')}</select></div><div class="row"><label for="lp-${esc(a)}">결제 방법</label><select id="lp-${esc(a)}" data-area="${esc(a)}" data-k="pay">${[['all', '전체'], ['카드', '카드'], ['모바일', '모바일'], ['지류', '지류(종이)']].map(([v, t]) => `<option value="${v}" ${(L.pay || 'all') === v ? 'selected' : ''}>${t}</option>`).join('')}</select><button class="btn" data-dellocal="${esc(a)}">삭제</button></div>${a === '성남시' ? '<p class="hint">성남시 아동수당은 성남사랑 체크카드로 지급돼요. 결제 방법을 <b>카드</b>로 두면 카드로 결제되는 가맹점만 표시해요.</p>' : ''}</div><label class="sw" aria-label="${esc(L.name)} 사용"><input type="checkbox" data-area="${esc(a)}" ${L.on ? 'checked' : ''}></label></div>`; }).join('') || '<p class="hint">등록한 지역화폐가 없어요.</p>';
   const sug = nearbyAreas();
   $('localSug').innerHTML = sug.length ? `<p class="hint">지금 위치 근처 지역화폐</p><div class="row">${sug.slice(0, 4).map(([a, n]) => `<button class="btn" data-addlocal="${esc(a)}">+ ${esc(localName(a))} (${n}곳)</button>`).join('')}</div>` : '';
 }
