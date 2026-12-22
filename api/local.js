@@ -71,7 +71,8 @@ export default async function handler(req, res) {
   if (!lat || !lng) return res.status(400).json({ error: 'lat,lng 필요' });
   const me = { lat, lng };
   // 이 지역화폐가 쓰이는 지역만 (예: 성남시 4113). 비우면 전 지역
-  const region = String(req.query.region || process.env.LOCAL_REGION || '').replace(/\D/g, '');
+  // 기본은 전 지역. ?only=4113 처럼 주면 그 지역만
+  const region = String(req.query.only || process.env.LOCAL_REGION || '').replace(/\D/g, '');
   const inRegion = code => !region || String(code || '').startsWith(region);
   try {
     let merchants = [], source;
@@ -81,8 +82,7 @@ export default async function handler(req, res) {
       for (const [n, la, lo, c, addr] of file) { const m = { n, lat: la, lng: lo, c, addr }; if (dist(me, m) <= r) merchants.push(m); }
     } else if (process.env.DATA_GO_KR_KEY && process.env.KAKAO_REST_KEY) {
       source = 'live';
-      // 반경 안 동네 중 해당 지역(성남)만 조회 — 종로 같은 다른 지역이면 조회하지 않음
-      const codes = (await emdCodes(lat, lng, r)).filter(inRegion);
+      const codes = await emdCodes(lat, lng, r);
       const lists = await Promise.all(codes.map(byEmd));
       const seen = new Set();
       for (const row of lists.flat()) {

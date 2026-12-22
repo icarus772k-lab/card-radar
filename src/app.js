@@ -36,17 +36,17 @@ function visible() {
 function renderCats() {
   const has = k => all.some(p => p.c === k) || ONLINE.some(o => o.c === k);
   const opts = [['all', '전체'], ...Object.entries(CAT).filter(([k]) => has(k))];
-  $('cats').innerHTML = `<button class="chip lc" id="lcChip" aria-pressed="${lcOnly}">${esc(CFG.localShort || '지역화폐')} 가맹점</button>` +
+  $('cats').innerHTML = `<button class="chip lc" id="lcChip" aria-pressed="${lcOnly}">지역화폐 가맹점</button>` +
     opts.map(([k, v]) => `<button class="chip" data-c="${k}" aria-pressed="${cat === k}">${v}</button>`).join('');
 }
 function renderList() {
   const ps = visible();
   const its = lcOnly ? ps : ps.concat(ONLINE.filter(o => cat === 'all' || o.c === cat).map(o => ({ ...o, online: 1 })));
-  $('sum').innerHTML = `근처 가게 <b>${ps.length}곳</b>${ps.length > MAXPIN ? ` (지도에는 가까운 ${MAXPIN}곳)` : ''} · 지역화폐 가맹점 <b>${ps.filter(p => p.lc).length}곳</b>${demo ? ' · <span class="demo">샘플 데이터</span>' : ''}`;
+  $('sum').innerHTML = `근처 가게 <b>${ps.length}곳</b>${ps.length > MAXPIN ? ` (지도에는 가까운 ${MAXPIN}곳)` : ''} · 지역화폐 가맹점 <b>${ps.filter(p => p.lc).length}곳</b>${ps.some(p => p.lc && !p.own) ? ` (${esc(CFG.localShort || '내 지역화폐')} 사용 가능 ${ps.filter(p => p.lc && p.own).length}곳)` : ''}${demo ? ' · <span class="demo">샘플 데이터</span>' : ''}`;
   $('list').innerHTML = its.map(p => {
     const r = rank(p, S, tierOf), top = r[0];
     const badges = p.online ? '<div class="badges"><span class="bd">온라인·상황별</span></div>'
-      : `<div class="badges">${p.lc ? '<span class="bd ok">지역화폐 가맹점</span>' : '<span class="bd">지역화폐 사용 불가</span>'}</div>`;
+      : `<div class="badges">${p.lc ? `<span class="bd ${p.own ? 'ok' : 'lo'}">${lcLabel(p)}</span>` : '<span class="bd">지역화폐 사용 불가</span>'}</div>`;
     const best = top && top.v > 0
       ? `<div class="best${top.lc ? ' lc' : ''}"><div class="mini" style="${bg(top.c)}">${top.lc ? '₩' : ''}</div><div class="t"><b>${esc(top.c.name)}</b><small>${esc(top.b.t)}${top.b.n ? ' · ' + esc(top.b.n) : ''}</small></div><span class="v">${top.lc ? S.lcRate + '% 이득' : '추천'}</span></div>`
       : `<div class="none">${r.length ? '실적 조건 미충족이라 지금은 받을 혜택이 없어요' : '가진 카드 중 해당 혜택이 없어요'}</div>`;
@@ -59,7 +59,7 @@ function renderList() {
 // 지도에는 가까운 순으로 최대 150개만 (목록에는 전부)
 const MAXPIN = 150;
 const pinned = () => { const v = visible(); const top = v.slice(0, MAXPIN); const s = sel && v.find(p => p.n === sel); if (s && !top.includes(s)) top.push(s); return top; };
-const pinColor = p => { const t = rank(p, S, tierOf)[0]; return t && t.v > 0 ? (t.lc ? 'g' : 'b') : 'n'; };
+const pinColor = p => { if (p.lc && !p.own) return 'o'; const t = rank(p, S, tierOf)[0]; return t && t.v > 0 ? (t.lc ? 'g' : 'b') : 'n'; };
 
 function renderSvgMap() {
   const svg = $('svgmap'); svg.hidden = false;
@@ -67,7 +67,7 @@ function renderSvgMap() {
   const k = 111320, cos = Math.cos(pos.lat * Math.PI / 180);
   let g = ''; for (let i = -400; i <= 400; i += 20) g += `<path d="M${i} -400V400M-400 ${i}H400" stroke="var(--grid)"/>`;
   const rings = [500, 1000, 2000].map(d => `<circle r="${R(d)}" fill="none" stroke="var(--ring)" stroke-dasharray="2 3"/><text x="${(R(d) * .72 + 2).toFixed(1)}" y="${(R(d) * .72 + 6).toFixed(1)}" font-size="6" fill="var(--mute)">${fmtD(d)}</text>`).join('');
-  const col = { g: 'var(--green)', b: 'var(--card)', n: '#8b95a1' };
+  const col = { g: 'var(--green)', b: 'var(--card)', n: '#8b95a1', o: '#20a4a4' };
   const pins = pinned().map(p => {
     const dx = (p.lng - pos.lng) * k * cos, dy = -(p.lat - pos.lat) * k, d = Math.hypot(dx, dy) || 1, s = R(d) / d;
     const x = dx * s, y = dy * s, on = sel === p.n;
@@ -205,12 +205,17 @@ $('notiForm').onsubmit = e => {
 $('notiMap').onchange = e => { const k = e.target.dataset.map; if (!k) return; S.map[k] = e.target.value || null; S.tx.forEach(t => { if (t.key === k) t.cardId = S.map[k]; }); save(); renderWallet(); };
 $('notiList').onclick = e => { const b = e.target.closest('[data-del]'); if (!b) return; S.tx = S.tx.filter(t => t.id !== b.dataset.del); save(); renderWallet(); };
 
+// 이 가맹점의 지역화폐가 내가 가진 것(config.localRegion, 성남=4113)인지
+const REG = String(CFG.localRegion || '');
+const markOwn = p => (p.lc ? { ...p, own: !REG || !p.rgn || String(p.rgn).startsWith(REG) } : p);
+const lcLabel = p => p.own ? `${esc(CFG.localShort || '지역화폐')} 가맹점` : `${esc(p.area || '다른 지역')} 지역화폐 가맹점`;
+
 /* 내 위치로: 다시 위치를 잡고, 많이 움직였으면 주변 가게도 새로 불러옴 */
 async function refresh(p) {
   pos = p;
   const r = await loadNearby(pos, CFG.radius || 1000);
   demo = r.demo;
-  all = mergeLocal(r.places, r.merchants);
+  all = mergeLocal(r.places, r.merchants).map(markOwn);
   subText = `${p.demo ? '기본 위치(성남시청)' : '현재 위치'} · 반경 ${fmtD(CFG.radius || 1000)}`;
   if ($('vWallet').hidden) $('sub').textContent = subText;
 }

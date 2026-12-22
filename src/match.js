@@ -5,7 +5,7 @@ const weekend = (now = new Date()) => [0, 6].includes(now.getDay());
 // 장소 하나에 대해 결제수단별 최선 혜택을 높은 순으로
 export function rank(p, S, tierOf, now = new Date()) {
   const out = [];
-  if (p.lc && S.lcOn) out.push({ c: LOCAL, b: { t: `충전 할인 ${S.lcRate}%가 적용된 지역화폐로 결제` }, v: S.lcRate, lc: 1 });
+  if (p.lc && p.own !== false && S.lcOn) out.push({ c: LOCAL, b: { t: `충전 할인 ${S.lcRate}%가 적용된 지역화폐로 결제` }, v: S.lcRate, lc: 1 });
   for (const c of CARDS) {
     if (!S.own[c.id]) continue;
     const ti = tierOf(c);
@@ -51,7 +51,7 @@ export function mergeLocal(places, merchants) {
       if (used.has(i) || hit >= 0) return;
       if (haversine(p, m) <= 80 && nameSim(p.n, m.n) >= 0.5) hit = i;
     });
-    if (hit >= 0) { used.add(hit); return { ...p, lc: 1 }; }
+    if (hit >= 0) { used.add(hit); const m = merchants[hit]; return { ...p, lc: 1, rgn: m.rgn, area: m.area }; }
     return { ...p, lc: 0 };
   });
   merchants.forEach((m, i) => { if (!used.has(i)) out.push({ ...m, lc: 1, onlyLocal: 1 }); });

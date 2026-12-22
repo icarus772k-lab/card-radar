@@ -39,5 +39,12 @@ export const active = row => !/해지|중지|탈퇴|폐업|휴업|정지/.test(p
 export function toMerchant(row) {
   const n = pick(row, 'name'), lat = Number(pick(row, 'lat')), lng = Number(pick(row, 'lng'));
   if (!n || !lat || !lng || !active(row)) return null;
-  return { n, lat: +lat.toFixed(6), lng: +lng.toFixed(6), c: catOfType(pick(row, 'type'), n), addr: pick(row, 'addr'), rgn: pick(row, 'region') };
+  const addr = pick(row, 'addr');
+  return { n, lat: +lat.toFixed(6), lng: +lng.toFixed(6), c: catOfType(pick(row, 'type'), n), addr, rgn: pick(row, 'region'), area: areaOf(addr) };
+}
+
+// 주소에서 지역화폐가 속한 시·군·구 이름 (예: '경기 성남시 중원구…' → 성남시, '서울 종로구…' → 종로구)
+export function areaOf(addr) {
+  const t = String(addr || '').split(/\s+/);
+  return t.slice(1, 3).find(x => /[시군]$/.test(x)) || t.slice(1, 3).find(x => /구$/.test(x)) || '';
 }
