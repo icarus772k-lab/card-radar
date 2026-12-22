@@ -34,7 +34,8 @@ const ONLINE = [{ n: '택시 탈 때', c: 'taxi' }, { n: '배달앱 주문', c: 
 function visible() {
   let ps = all.slice().sort((a, b) => a.d - b.d);
   if (cat !== 'all') ps = ps.filter(p => p.c === cat);
-  if (lcOnly) ps = ps.filter(p => p.lc);
+  // 전체: 카카오에 있는 가게만(가맹점이면 초록 핀) / 지역화폐 칩: 카카오에 없는 동네 가맹점까지 모두
+  ps = lcOnly ? ps.filter(p => p.lc) : ps.filter(p => !p.onlyLocal);
   return ps;
 }
 function renderCats() {
@@ -46,10 +47,13 @@ function renderCats() {
 function renderList() {
   const ps = visible();
   const its = lcOnly ? ps : ps.concat(ONLINE.filter(o => cat === 'all' || o.c === cat).map(o => ({ ...o, online: 1 })));
-  const mine = ps.filter(p => p.lc && p.own).length;
-  $('sum').innerHTML = `근처 가게 <b>${ps.length}곳</b>${ps.length > MAXPIN ? ` (지도에는 가까운 ${MAXPIN}곳)` : ''} · 지역화폐 가맹점 <b>${ps.filter(p => p.lc).length}곳</b>${mine ? ` (내 지역화폐 ${mine}곳)` : ''}${demo ? ' · <span class="demo">샘플 데이터</span>' : ''}`;
+  const lcs = all.filter(p => p.lc && (cat === 'all' || p.c === cat)), mine = lcs.filter(p => p.own).length;
+  $('sum').innerHTML = lcOnly
+    ? `지역화폐 가맹점 <b>${ps.length}곳</b>${mine ? ` (내 지역화폐 ${mine}곳)` : ''}${ps.length > MAXPIN ? ` · 지도에는 가까운 ${MAXPIN}곳` : ''}${ps.length > MAXLIST ? `, 목록에는 ${MAXLIST}곳` : ''}`
+    : `근처 가게 <b>${ps.length}곳</b>${ps.length > MAXPIN ? ` (지도에는 가까운 ${MAXPIN}곳)` : ''} · <button class="lnk" id="sumLc">지역화폐 가맹점 ${lcs.length}곳 모두 보기</button>`;
+  if (demo) $('sum').insertAdjacentHTML('beforeend', ' · <span class="demo">샘플 데이터</span>');
   renderIntro();
-  $('list').innerHTML = its.map(p => {
+  $('list').innerHTML = its.slice(0, MAXLIST).map(p => {
     const r = R(p), top = r[0];
     const badges = p.online ? '<div class="badges"><span class="bd">온라인·상황별</span></div>'
       : `<div class="badges">${p.lc ? `<span class="bd ${p.own ? 'ok' : 'lo'}">${lcLabel(p)}</span>` : '<span class="bd">지역화폐 사용 불가</span>'}</div>`;
@@ -63,7 +67,7 @@ function renderList() {
   }).join('') || '<div class="empty">조건에 맞는 가게가 근처에 없어요.</div>';
 }
 // 지도에는 가까운 순으로 최대 150개만 (목록에는 전부)
-const MAXPIN = 150;
+const MAXPIN = 150, MAXLIST = 200;
 const pinned = () => { const v = visible(); const top = v.slice(0, MAXPIN); const s = sel && v.find(p => p.n === sel); if (s && !top.includes(s)) top.push(s); return top; };
 const pinColor = p => { if (p.lc && !p.own) return 'o'; const t = R(p)[0]; return t && t.v > 0 ? (t.lc ? 'g' : 'b') : 'n'; };
 
@@ -185,6 +189,7 @@ $('cats').onclick = e => {
   if (e.target.closest('#lcChip')) { lcOnly = !lcOnly; sel = null; near(); return; }
   const b = e.target.closest('[data-c]'); if (!b) return; cat = b.dataset.c; sel = null; near();
 };
+$('sum').onclick = e => { if (e.target.closest('#sumLc')) { lcOnly = true; sel = null; near(); } };
 $('list').onclick = e => { if (e.target.closest('a')) return; const b = e.target.closest('[data-p]'); b && select(b.dataset.p); };
 $('list').onkeydown = e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-p]')) { e.preventDefault(); select(e.target.dataset.p); } };
 $('svgmap').onclick = e => { const b = e.target.closest('[data-p]'); b && select(b.dataset.p, true); };
