@@ -15,7 +15,7 @@ const fmtD = d => d < 1000 ? d + 'm' : (d / 1000).toFixed(1) + 'km';
 
 let S = load();
 const save = () => persist(S);
-let pos = null, all = [], demo = false, cat = 'all', lcOnly = false, sel = null, iss = '신한', kmap = null, overlays = [], meOv = null;
+let labelsOn = false, pos = null, all = [], demo = false, cat = 'all', lcOnly = false, sel = null, iss = '신한', kmap = null, overlays = [], meOv = null;
 
 // 기본 카드 + 사용자가 직접 추가한 카드
 const cards = () => CARDS.concat(S.custom || []);
@@ -92,13 +92,15 @@ function renderKakaoMap() {
   if (!kmap) {
     kmap = new K.Map($('kmap'), { center: new K.LatLng(pos.lat, pos.lng), level: 4 });
     meOv = new K.CustomOverlay({ map: kmap, position: new K.LatLng(pos.lat, pos.lng), content: '<div class="me"></div>', zIndex: 5 });
+    // 확대하면 모든 핀에 가게 이름 표시 (바탕 지도의 다른 가게와 헷갈리지 않게)
+    K.event.addListener(kmap, 'zoom_changed', () => { const on = kmap.getLevel() <= 3; if (on !== labelsOn) { labelsOn = on; renderKakaoMap(); } });
   }
   overlays.forEach(o => o.setMap(null)); overlays = [];
   for (const p of pinned()) {
     const el = document.createElement('div');
     el.className = `kpin ${pinColor(p)}${sel === p.n ? ' on' : ''}`;
     el.dataset.p = p.n;
-    el.innerHTML = `<span>${p.lc ? '₩' : ''}</span>${sel === p.n ? `<em>${esc(p.n)}</em>` : ''}`;
+    el.innerHTML = `<span>${p.lc ? '₩' : ''}</span>${sel === p.n ? `<em>${esc(p.n)}</em>` : labelsOn ? `<em class="sm">${esc(p.n)}</em>` : ''}`;
     el.onclick = () => select(p.n, true);
     overlays.push(new K.CustomOverlay({ map: kmap, position: new K.LatLng(p.lat, p.lng), content: el, yAnchor: 1, zIndex: sel === p.n ? 3 : 2 }));
   }
