@@ -93,6 +93,13 @@ export default async function handler(req, res) {
         const k = m.n + m.lat + m.lng; if (seen.has(k)) continue; seen.add(k);
         merchants.push(m);
       }
+      if (req.query.debug === 'fields') {
+        const F = ['pvsn_inst_cd', 'frcs_reg_se', 'frcs_reg_se_nm', 'frcs_stlm_info_se', 'frcs_stlm_info_se_nm', 'te_gds_hd_yn', 'bk_awa_perf_hd_yn', 'sale_base_excs_frcs_yn', 'ppr_frcs_aply_yn', 'onl_dlvy_ent_use_yn', 'pos_use_yn', 'alt_text', 'qr_reg_conm', 'usage_rgn_cd'];
+        const out = {};
+        for (const row of lists.flat()) for (const f of F) { const v = String(row[f] ?? '(없음)').slice(0, 40); ((out[f] ||= {})[v] = (out[f][v] || 0) + 1); }
+        for (const f of F) out[f] = Object.entries(out[f] || {}).sort((a, b) => b[1] - a[1]).slice(0, 12);
+        return res.status(200).json(out);
+      }
       if (req.query.debug === 'cats') return res.status(200).json(Object.entries(tally).sort((a, b) => b[1].n - a[1].n).slice(0, 60).map(([k, v]) => `${v.n}  ${k}  (예: ${v.ex})`));
       if (req.query.debug) return res.status(200).json({ source, region, codes, count: merchants.length, last, first: merchants.slice(0, 3) });
     } else source = 'none';
