@@ -68,3 +68,18 @@ test('카카오 카테고리 매핑', () => {
   assert.equal(catOf({ category_group_code: 'OL7', category_name: '교통 > 충전소', place_name: '전기차충전소' }), 'ev');
   assert.equal(catOf({ category_group_code: 'FD6', category_name: '음식점 > 양식', place_name: '아웃백 야탑점' }), 'rest');
 });
+
+test('가맹점 업종 분류 (상호명 + KSIC 코드)', async () => {
+  const { catOfType: c } = await import('../api/_merchant.js');
+  assert.equal(c('음식점 및 주점업', '카페프리헷 분당산들마을점', '562'), 'cafe');
+  assert.equal(c('음식점 및 주점업', '보릿고개', '560'), 'food');
+  assert.equal(c('식료품 제조업', '단춘떡 전문점', '100'), 'etc');
+  assert.equal(c('식료품 제조업', '언니의식빵가게', '100'), 'bakery');
+  assert.equal(c('교육 서비스업', '분당야탑점 멘토즈 스터디카페', '850'), 'etc');
+  assert.equal(c('기타 개인 서비스업', '라온스터디카페야탑점', '960'), 'etc');
+  assert.equal(c('교육 서비스업', '한국음식문화직업전문학교', '850'), 'etc');
+  assert.equal(c('소매업; 자동차 제외', '스카이 안경마트', '960'), 'etc');
+  assert.equal(c('음식점 및 주점업', '이마트24 성남MMA점', '562'), 'cvs');
+  assert.equal(c('소매업; 자동차 제외', '모노마트 성남점', '471'), 'mart');
+  assert.equal(c('소매업; 자동차 제외', '다정한슈퍼', '470'), 'cvs');
+});
