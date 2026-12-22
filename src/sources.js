@@ -23,7 +23,7 @@ async function getJSON(url) {
 
 // 실제 API → 실패하면 샘플 데이터
 export async function loadNearby(pos, radius = 1000) {
-  const q = `lat=${pos.lat}&lng=${pos.lng}&r=${radius}`;
+  const q = `lat=${pos.lat}&lng=${pos.lng}&r=${radius}&region=${encodeURIComponent(CFG.localRegion || '')}`;
   try {
     const [pl, lc] = await Promise.all([getJSON(`${API}/api/places?${q}`), getJSON(`${API}/api/local?${q}`)]);
     const fix = x => ({ ...x, b: x.b || brandOf(x.n), d: Math.round(haversine(pos, x)) });

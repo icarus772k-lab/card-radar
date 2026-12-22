@@ -39,5 +39,5 @@ export const active = row => !/해지|중지|탈퇴|폐업|휴업|정지/.test(p
 export function toMerchant(row) {
   const n = pick(row, 'name'), lat = Number(pick(row, 'lat')), lng = Number(pick(row, 'lng'));
   if (!n || !lat || !lng || !active(row)) return null;
-  return { n, lat: +lat.toFixed(6), lng: +lng.toFixed(6), c: catOfType(pick(row, 'type'), n), addr: pick(row, 'addr') };
+  return { n, lat: +lat.toFixed(6), lng: +lng.toFixed(6), c: catOfType(pick(row, 'type'), n), addr: pick(row, 'addr'), rgn: pick(row, 'region') };
 }

@@ -70,6 +70,9 @@ export default async function handler(req, res) {
   const r = Math.min(Number(req.query.r) || 1000, 2000);
   if (!lat || !lng) return res.status(400).json({ error: 'lat,lng 필요' });
   const me = { lat, lng };
+  // 이 지역화폐가 쓰이는 지역만 (예: 성남시 4113). 비우면 전 지역
+  const region = String(req.query.region || process.env.LOCAL_REGION || '').replace(/\D/g, '');
+  const inRegion = code => !region || String(code || '').startsWith(region);
   try {
     let merchants = [], source;
     const file = loadFile();
@@ -78,16 +81,17 @@ export default async function handler(req, res) {
       for (const [n, la, lo, c, addr] of file) { const m = { n, lat: la, lng: lo, c, addr }; if (dist(me, m) <= r) merchants.push(m); }
     } else if (process.env.DATA_GO_KR_KEY && process.env.KAKAO_REST_KEY) {
       source = 'live';
-      const codes = await emdCodes(lat, lng, r);
+      // 반경 안 동네 중 해당 지역(성남)만 조회 — 종로 같은 다른 지역이면 조회하지 않음
+      const codes = (await emdCodes(lat, lng, r)).filter(inRegion);
       const lists = await Promise.all(codes.map(byEmd));
       const seen = new Set();
       for (const row of lists.flat()) {
         const m = toMerchant(row);
-        if (!m || dist(me, m) > r) continue;
+        if (!m || dist(me, m) > r || (m.rgn && !inRegion(m.rgn))) continue;
         const k = m.n + m.lat + m.lng; if (seen.has(k)) continue; seen.add(k);
         merchants.push(m);
       }
-      if (req.query.debug) return res.status(200).json({ source, codes, count: merchants.length, last, first: merchants.slice(0, 3) });
+      if (req.query.debug) return res.status(200).json({ source, region, codes, count: merchants.length, last, first: merchants.slice(0, 3) });
     } else source = 'none';
     merchants.sort((a, b) => dist(me, a) - dist(me, b));
     res.setHeader('Cache-Control', 's-maxage=1800');
