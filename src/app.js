@@ -113,7 +113,9 @@ function select(n, fromMap) {
 function ingest(item) {
   const text = item.text ?? item;
   const ts = item.ts || Date.now();
-  const id = `${item.pkg || 'paste'}:${ts}:${text.length}`;
+  // 같은 승인 문구 = 같은 결제 (카톡·문자 알림이 갱신돼 다시 와도 한 번만)
+  let h = 0; for (const ch of String(text).replace(/\s+/g, '')) h = (h * 31 + ch.charCodeAt(0)) | 0;
+  const id = 'n' + h;
   if (S.tx.some(t => t.id === id)) return null;
   const p = parseNoti(text, ts);
   if (!p) return null;

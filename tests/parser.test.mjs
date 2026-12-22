@@ -37,3 +37,9 @@ test('카드 결제가 아닌 알림은 무시', () => {
   assert.equal(parseNoti('신한카드 승인거절 한도초과 12,000원'), null);
   assert.equal(parseNoti(''), null);
 });
+
+test('카카오톡 알림톡 (제목=보낸 곳, 본문 여러 줄)', () => {
+  const p = parseNoti('신한카드\n[신한카드] 승인\n카드: 1234\n금액: 15,800원(일시불)\n일시: 12/22 12:10\n가맹점: 우리동네 국밥\n누적: 512,300원');
+  assert.equal(p.issuer, '신한'); assert.equal(p.amount, 15800); assert.equal(p.cum, 512300);
+  assert.equal(p.merchant, '우리동네 국밥'); assert.equal(p.last4, '1234');
+});

@@ -18,7 +18,7 @@ export function parseNoti(raw, ts = Date.now()) {
   const issuer = (ISSUER_RE.find(([, re]) => re.test(flat)) || [null])[0];
   const cancel = /취소/.test(flat);
   const check = /체크/.test(flat);
-  const last4 = (flat.match(/[(\[]?(\d{4})[)\]]?\s*(?:승인|취소|체크|결제)/)
+  const last4 = (flat.match(/카드(?:번호)?\s*[:：]\s*[^\d]*(\d{4})/) || flat.match(/[(\[]?(\d{4})[)\]]?\s*(?:승인|취소|체크|결제)/)
     || flat.match(/카드\s*[(\[]?(\d{4})[)\]]?/)
     || flat.match(/(?:승인|취소|체크)\]?\s*(\d{4})(?![\d,])/) || [])[1] || null;
 
@@ -31,11 +31,11 @@ export function parseNoti(raw, ts = Date.now()) {
   const cumM = flat.match(/누적\s*[:：]?\s*([\d,]+)\s*원/);
   const cum = cumM ? num(cumM[1]) : null;
 
-  // 가맹점: 날짜·시각 뒤 ~ 누적/잔액 앞
-  let merchant = null;
+  // 가맹점: '가맹점: OO' 같은 항목형(알림톡)이 있으면 그것, 없으면 날짜·시각 뒤 ~ 누적/잔액 앞
+  let merchant = (text.match(/(?:가맹점|사용처|이용처|가맹점명)\s*[:：]\s*([^\n]+)/) || [])[1]?.trim() || null;
   const lines = text.split('\n').map(s => s.trim()).filter(Boolean);
   const dt = flat.match(/(\d{1,2})[\/.-](\d{1,2})\s*(\d{1,2}):(\d{2})\s*([^\n]*)/);
-  if (dt) {
+  if (!merchant && dt) {
     merchant = dt[5].replace(/누적.*$|잔액.*$|일시불.*$/, '').trim();
     if (!merchant) {
       const i = lines.findIndex(l => /\d{1,2}[\/.-]\d{1,2}\s*\d{1,2}:\d{2}/.test(l));
