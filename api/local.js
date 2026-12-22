@@ -53,7 +53,7 @@ async function byEmd(code) {
     const x = await fetch(u);
     const text = await x.text();
     let j = null; try { j = JSON.parse(text); } catch {}
-    last = { code, status: x.status, totalCount: j?.totalCount, sampleKeys: j?.data?.[0] ? Object.keys(j.data[0]) : null, sample: j?.data?.[0] || null, body: j ? null : text.slice(0, 300) };
+    last = { code, status: x.status, totalCount: j?.totalCount, sampleKeys: j?.data?.[0] ? Object.keys(j.data[0]) : null, sample: j?.data?.[0] || null, body: x.ok && j ? null : text.slice(0, 500), url: u.toString().replace(/serviceKey=[^&]+/, 'serviceKey=***') };
     if (!x.ok || !j) throw new Error(`가맹점 API ${x.status}`);
     const data = j.data || j.response?.body?.items?.item || [];
     rows.push(...data);
