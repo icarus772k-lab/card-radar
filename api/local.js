@@ -92,6 +92,6 @@ export default async function handler(req, res) {
     res.setHeader('Cache-Control', 's-maxage=1800');
     res.status(200).json({ source, merchants: merchants.slice(0, 500) });
   } catch (e) {
-    res.status(502).json({ error: String(e.message || e), last: req.query.debug ? last : undefined });
+    res.status(req.query.debug ? 200 : 502).json({ error: String(e.message || e), stack: req.query.debug ? String(e.stack).slice(0, 400) : undefined, last: req.query.debug ? last : undefined });
   }
 }
