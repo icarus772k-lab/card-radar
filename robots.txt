@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Sitemap: https://card-radar-nu.vercel.app/sitemap.xml

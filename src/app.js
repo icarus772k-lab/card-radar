@@ -287,7 +287,7 @@ async function refresh(p) {
   const r = await loadNearby(pos, CFG.radius || 1000);
   demo = r.demo;
   all = mergeLocal(r.places, r.merchants).map(markOwn);
-  subText = `${p.demo ? '기본 위치(성남시청)' : '현재 위치'} · 반경 ${fmtD(CFG.radius || 1000)}`;
+  subText = `${p.place ? p.place + ' 중심' : p.demo ? '기본 위치(성남시청)' : '현재 위치'} · 반경 ${fmtD(CFG.radius || 1000)}`;
   if ($('vWallet').hidden) $('sub').textContent = subText;
 }
 $('locBtn').onclick = async () => {
@@ -331,10 +331,19 @@ function loadKakaoSdk() {
   });
 }
 
+// 지역 안내 페이지에서 온 경우: ?at=위도,경도&place=수원시 → 그 지역을 중심으로 시작
+function startAt() {
+  try {
+    const q = new URLSearchParams(location.search), at = (q.get('at') || '').split(',').map(Number);
+    if (at.length !== 2 || !at.every(Number.isFinite) || Math.abs(at[0] - 36) > 4 || Math.abs(at[1] - 128) > 4) return null;
+    return { lat: at[0], lng: at[1], place: (q.get('place') || '').slice(0, 20) };
+  } catch (e) { return null; }
+}
 (async () => {
   near();
   startNoti(item => { if (ingest(item) && !$('vWallet').hidden) renderWallet(); });
-  const [p, sdk] = await Promise.all([getPosition(), loadKakaoSdk()]);
+  const fixed = startAt();
+  const [p, sdk] = await Promise.all([fixed || getPosition(), loadKakaoSdk()]);
   pos = p;
   if (sdk) { $('kmap').hidden = false; $('svgmap').hidden = true; }
   await refresh(p);
