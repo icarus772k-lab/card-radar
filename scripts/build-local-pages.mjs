@@ -85,7 +85,7 @@ const idxBody = `<h1>지역별 지역화폐 가맹점 지도</h1><p>내가 사�
 <a class="cta" href="/">내 위치 주변 가맹점 보기</a>`;
 writeFileSync('local/index.html', shell('지역별 지역화폐 가맹점 지도 | 카드레이더', '서울, 부산, 인천, 수원, 성남 등 지역별 지역화폐(지역사랑상품권) 가맹점을 지도에서 찾아보세요. 무료, 가입 없음.', `${SITE}/local/`, idxBody));
 const today = new Date().toISOString().slice(0, 10);
-const urls = ['/', '/local/', ...CITIES.map(c => `/local/${c[0]}`)];
+const urls = ['/', '/coffee', '/local/', ...CITIES.map(c => `/local/${c[0]}`)];
 writeFileSync('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map(u => `  <url><loc>${SITE}${u}</loc><lastmod>${today}</lastmod></url>`).join('\n')}\n</urlset>\n`);
 writeFileSync('robots.txt', `User-agent: *\nAllow: /\nDisallow: /api/\nSitemap: ${SITE}/sitemap.xml\n`);
 console.log('pages', CITIES.length + 1);

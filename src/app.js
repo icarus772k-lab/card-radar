@@ -4,6 +4,7 @@ import { parseNoti, sourceKey } from './parser.js';
 import { autoTier, progress } from './spend.js';
 import { load, save as persist } from './store.js';
 import { getPosition, loadNearby } from './sources.js';
+import { loadDeals, activeDeals, untilText } from './deals.js';
 import { isApp, notiEnabled, openNotiSettings, startNoti } from './bridge.js';
 
 const CFG = window.CR_CONFIG || {};
@@ -15,6 +16,8 @@ const fmtD = d => d < 1000 ? d + 'm' : (d / 1000).toFixed(1) + 'km';
 
 let S = load();
 const save = () => persist(S);
+let deals = [];
+const dealOf = p => p.c === 'cafe' && p.b ? activeDeals(deals).filter(d => d.brand === p.b) : [];
 let labelsOn = false, pos = null, all = [], demo = false, cat = 'all', lcOnly = false, sel = null, iss = '신한', kmap = null, overlays = [], meOv = null;
 
 // 기본 카드 + 사용자가 직접 추가한 카드
@@ -56,7 +59,7 @@ function renderList() {
   $('list').innerHTML = its.slice(0, MAXLIST).map(p => {
     const r = R(p), top = r[0];
     const badges = p.online ? '<div class="badges"><span class="bd">온라인·상황별</span></div>'
-      : `<div class="badges">${p.lc ? `<span class="bd ${p.own ? 'ok' : 'lo'}">${lcLabel(p)}</span>${p.pay?.length ? `<span class="bd">${p.pay.join('·')}</span>` : ''}` : '<span class="bd">지역화폐 사용 불가</span>'}</div>`;
+      : `<div class="badges">${p.lc ? `<span class="bd ${p.own ? 'ok' : 'lo'}">${lcLabel(p)}</span>${p.pay?.length ? `<span class="bd">${p.pay.join('·')}</span>` : ''}` : '<span class="bd">지역화폐 사용 불가</span>'}${dealOf(p).map(d => `<span class="bd deal">행사 · ${esc(d.title)} · ${untilText(d)}</span>`).join('')}</div>`;
     const best = top && top.v > 0
       ? `<div class="best${top.lc ? ' lc' : ''}"><div class="mini" style="${bg(top.c)}">${top.lc ? '₩' : ''}</div><div class="t"><b>${esc(top.c.name)}</b><small>${esc(top.b.t)}${top.b.n ? ' · ' + esc(top.b.n) : ''}</small></div><span class="v">${top.lc ? top.v + '% 이득' : '추천'}</span></div>`
       : `<div class="none">${r.length ? '실적 조건 미충족이라 지금은 받을 혜택이 없어요' : (hasWallet() ? '가진 카드 중 해당 혜택이 없어요' : '내 지갑에 카드를 등록하면 추천해 드려요')}</div>`;
@@ -342,6 +345,8 @@ function startAt() {
 (async () => {
   near();
   startNoti(item => { if (ingest(item) && !$('vWallet').hidden) renderWallet(); });
+  loadDeals().then(r => { deals = r.deals; renderList(); });
+  if (new URLSearchParams(location.search).get('cat') === 'cafe') cat = 'cafe';
   const fixed = startAt();
   const [p, sdk] = await Promise.all([fixed || getPosition(), loadKakaoSdk()]);
   pos = p;
