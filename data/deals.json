@@ -1,11 +1,11 @@
 {
-  "updated": "2027-01-01",
+  "updated": "2027-01-02",
   "deals": [
     { "id": "mega-kakaopay-2612", "brand": "메가MGC커피", "title": "카카오페이 첫 결제 할인", "cond": "메가커피에서 카카오페이를 처음 쓰는 경우. 할인액은 카카오페이에서 확인", "start": "2026-12-29", "end": "2026-12-31", "src": "https://muko.kr/free/21933124", "srcName": "무코 게시글", "ok": true },
     { "id": "compose-yellow-2612", "brand": "컴포즈커피", "title": "옐로우 홀리데이 세트 할인", "cond": "티라미수 + 음료 4종(뱅쇼·토피넛라떼·토피넛카페라떼·카페라떼) 중 1잔", "start": "2026-12-01", "end": "2026-12-31", "src": "https://www.joongangenews.com/news/articleView.html?idxno=570573", "srcName": "중앙이코노미뉴스", "ok": true },
     { "id": "venti-npay-2612", "brand": "더벤티", "title": "분식 세트 50% 할인", "cond": "매장에서 Npay QR 결제", "start": "2026-12-24", "end": "2026-12-30", "src": "https://www.dailian.co.kr/news/view/1731487/%EB%8D%94%EB%B2%A4%ED%8B%B0-%EB%84%A4%EC%9D%B4%EB%B2%84%ED%8E%98%EC%9D%B4-%EA%B2%B0%EC%A0%9C%EC%8B%9C-%EB%B6%84%EC%8B%9D-%EC%84%B8%ED%8A%B8-2026", "srcName": "데일리안", "ok": true },
     { "id": "venti-day", "brand": "더벤티", "title": "더벤티데이 음료 할인", "cond": "앱 회원 대상. 할인 음료는 달마다 앱에서 확인", "monthlyDay": 20, "src": "https://www.lawissue.co.kr/view.php?ud=202612181655442989204ead0791_12", "srcName": "로이슈", "ok": true },
-    { "id": "compose-strawberry-2701", "brand": "컴포즈커피", "title": "딸기시즌 할인", "cond": "생딸기라떼·생딸기주스 14온스, 생딸기모찌슈크림바움쿠헨+아메리카노 세트. 할인액은 매장에서 확인", "start": "2027-01-05", "end": "2027-01-18", "src": "https://www.foodtoday.or.kr/news/article.html?no=211107", "srcName": "푸드투데이", "ok": false },
+    { "id": "compose-strawberry-2701", "brand": "컴포즈커피", "title": "딸기시즌 할인", "cond": "생딸기라떼·생딸기주스 14온스, 생딸기모찌슈크림바움쿠헨+아메리카노 세트. 할인액은 매장에서 확인", "start": "2027-01-05", "end": "2027-01-18", "src": "https://www.foodtoday.or.kr/news/article.html?no=211107", "srcName": "푸드투데이", "ok": true },
     { "id": "paik-minions-2701", "brand": "빽다방", "title": "미니언즈 신메뉴+굿즈 1,000원 할인", "cond": "협업 신메뉴와 굿즈를 함께 구매. 영수증 1건당 1회, 탁상 캘린더 제외, 일부 매장·빵연구소 제외", "end": "2027-01-31", "src": "https://www.newstap.co.kr/news/articleView.html?idxno=338959", "srcName": "뉴스탭", "ok": true }
   ]
 }
